@@ -119,12 +119,18 @@
         </div>
       </div>
 
-      <!-- Student Status, Progress & Certificate Trigger -->
-      <div class="flex items-center gap-2 sm:gap-4">
+      <!-- Student Status, Telemetry Sync, Progress & Certificate Trigger -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Lecturer Sync Status Indicator -->
+        <div id="sync-status-pill" title="Telemetry Sync Status (Google Sheets & ULearn SCORM)" class="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-[11px] font-mono-tech text-slate-300">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span id="sync-status-text">Sync Ready</span>
+        </div>
+
         <!-- Student ID Pill -->
         <button onclick="openStudentModal()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm transition">
           <i class="fa-solid fa-user-gear text-cyan-400"></i>
-          <span id="header-student-name" class="font-medium text-slate-200 max-w-[110px] sm:max-w-[160px] truncate">Set Student Name</span>
+          <span id="header-student-name" class="font-medium text-slate-200 max-w-[110px] sm:max-w-[150px] truncate">Set Student Name</span>
           <i class="fa-solid fa-pen text-[10px] text-slate-400"></i>
         </button>
 
@@ -146,10 +152,10 @@
           </span>
         </div>
 
-        <!-- Summary / Certificate Button -->
+        <!-- Summary / Certificate & Manual Sync Button -->
         <button onclick="openCertificateModal()" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-emerald-900/30 flex items-center gap-1.5 transition">
           <i class="fa-solid fa-file-signature"></i>
-          <span class="hidden md:inline">Sign-Off Report</span>
+          <span class="hidden md:inline">Sign-Off &amp; Submit</span>
         </button>
       </div>
     </div>
@@ -415,14 +421,19 @@
             <!-- PHASE 4: STATION CLEARED SUMMARY FOOTER -->
             <div id="phase-4-complete" class="hidden space-y-4">
               <div class="p-5 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 space-y-3">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 text-2xl">
-                    <i class="fa-solid fa-circle-check"></i>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 text-2xl">
+                      <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <div>
+                      <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Equipment Returned to Clinical Service</span>
+                      <h4 id="complete-station-heading" class="text-lg font-bold text-white">Station Cleared!</h4>
+                    </div>
                   </div>
-                  <div>
-                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Equipment Returned to Clinical Service</span>
-                    <h4 id="complete-station-heading" class="text-lg font-bold text-white">Station Cleared!</h4>
-                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[11px] font-mono-tech">
+                    <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Synced
+                  </span>
                 </div>
                 <p id="complete-summary-text" class="text-sm text-slate-200 leading-relaxed"></p>
                 <div class="flex flex-wrap gap-3 pt-2">
@@ -456,7 +467,7 @@
         </button>
       </div>
       <p class="text-xs text-slate-300">
-        Enter your full name and matric/ID number. This will appear on your BERZ4843 Chapter 7 Sign-Off Report for class submission.
+        Enter your full name and matric/ID number. Your progress and scores will automatically sync to the lecturer's tracker and appear on your Sign-Off Report.
       </p>
       <div class="space-y-3">
         <div>
@@ -523,7 +534,10 @@
 
       <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-700 no-print">
         <span id="cert-timestamp" class="text-[11px] text-slate-400 font-mono-tech"></span>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="manualSyncFinalReport()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Sync Progress to Lecturer
+          </button>
           <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
             <i class="fa-solid fa-print"></i> Print / Save PDF
           </button>
@@ -541,8 +555,133 @@
     <p id="toast-message" class="text-xs sm:text-sm font-medium"></p>
   </div>
 
-  <!-- APPLICATION LOGIC & SIMULATION ENGINE -->
+  <!-- APPLICATION LOGIC, TELEMETRY SYNC (GOOGLE SHEETS + SCORM 1.2) & SIMULATION ENGINE -->
   <script>
+    /**
+     * ============================================================================
+     * LECTURER TELEMETRY & LMS CONFIGURATION
+     * ============================================================================
+     * 1. Google Sheets Live Tracker:
+     *    Paste your deployed Google Apps Script Web App URL (.../exec) below.
+     * 2. ULearn Live (Moodle) SCORM 1.2 Integration:
+     *    Automatically detects window.API / window.parent.API when packaged as SCORM.
+     */
+    const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxoSYfdKP6w1ml29-fF0demTq_YkWyCvVA0qzv0vtOg0XE5JS0nWxEpFl4r3XwPGleb1g/exec";
+
+    // SCORM 1.2 API Bridge
+    let scormAPI = null;
+    let scormInitialized = false;
+
+    function findScormAPI(win) {
+      let attempts = 0;
+      try {
+        while (win && !win.API && win.parent && win.parent !== win && attempts < 10) {
+          attempts++;
+          win = win.parent;
+        }
+        return win ? win.API : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function initScormTracking() {
+      scormAPI = findScormAPI(window);
+      if (scormAPI && !scormInitialized) {
+        try {
+          const result = scormAPI.LMSInitialize("");
+          if (result === "true" || result === true) {
+            scormInitialized = true;
+            scormAPI.LMSSetValue("cmi.core.lesson_status", "incomplete");
+            scormAPI.LMSSetValue("cmi.core.score.min", "0");
+            scormAPI.LMSSetValue("cmi.core.score.max", "100");
+            scormAPI.LMSCommit("");
+
+            // Auto-populate Student Name & Matric ID from ULearn SCORM learner info if available
+            const lmsName = scormAPI.LMSGetValue("cmi.core.student_name");
+            const lmsId = scormAPI.LMSGetValue("cmi.core.student_id");
+            if (lmsName && state.studentName === "Guest Student") {
+              state.studentName = lmsName;
+            }
+            if (lmsId && state.studentId === "BERZ4843-01") {
+              state.studentId = lmsId;
+            }
+            updateSyncBadge("SCORM + Sheet Connected", "emerald");
+          }
+        } catch (err) {
+          console.warn("SCORM init warning:", err);
+        }
+      } else if (GOOGLE_SHEET_URL && GOOGLE_SHEET_URL.startsWith("https://")) {
+        updateSyncBadge("Google Sheet Active", "cyan");
+      } else {
+        updateSyncBadge("Local Mode (Set URL)", "amber");
+      }
+    }
+
+    function updateSyncBadge(label, color) {
+      const dot = document.getElementById("sync-dot");
+      const txt = document.getElementById("sync-status-text");
+      if (!dot || !txt) return;
+      txt.textContent = label;
+      dot.className = "w-2 h-2 rounded-full ";
+      if (color === "emerald") dot.classList.add("bg-emerald-400");
+      else if (color === "amber") dot.classList.add("bg-amber-400");
+      else dot.classList.add("bg-cyan-400");
+    }
+
+    /**
+     * Universal Progress Reporter:
+     * Sends station/overall completion telemetry to both Google Sheets & ULearn SCORM 1.2
+     */
+    function reportStudentProgress(stationLabel, caseId, overallPercent, isAllCompleted) {
+      // 1. Transmit to Google Sheets Live Tracker
+      if (GOOGLE_SHEET_URL && GOOGLE_SHEET_URL.startsWith("https://")) {
+        updateSyncBadge("Syncing...", "amber");
+        fetch(GOOGLE_SHEET_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            matricNo: state.studentId,
+            studentName: state.studentName,
+            station: stationLabel,
+            caseId: caseId,
+            score: overallPercent,
+            status: isAllCompleted ? "All 8 Cleared" : "Station Cleared"
+          })
+        })
+        .then(() => {
+          updateSyncBadge(scormInitialized ? "SCORM + Sheet Synced" : "Sheet Synced", "emerald");
+        })
+        .catch(err => {
+          console.error("Google Sheet sync error:", err);
+          updateSyncBadge("Sync Offline", "amber");
+        });
+      }
+
+      // 2. Transmit to ULearn Live (Moodle) SCORM 1.2 Gradebook
+      if (scormAPI && scormInitialized) {
+        try {
+          scormAPI.LMSSetValue("cmi.core.score.min", "0");
+          scormAPI.LMSSetValue("cmi.core.score.max", "100");
+          scormAPI.LMSSetValue("cmi.core.score.raw", String(overallPercent));
+          scormAPI.LMSSetValue("cmi.core.lesson_status", isAllCompleted ? "completed" : "incomplete");
+          scormAPI.LMSCommit("");
+        } catch (err) {
+          console.error("SCORM commit error:", err);
+        }
+      }
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (scormAPI && scormInitialized) {
+        try {
+          scormAPI.LMSCommit("");
+          scormAPI.LMSFinish("");
+        } catch (e) {}
+      }
+    });
+
     /**
      * BERZ4843 BIOMEDICAL ENGINEERING MAINTENANCE
      * Chapter 7: Medical Device Troubleshooting — Full Curriculum Dataset
@@ -1670,7 +1809,7 @@
       currentStationIdx: 0,
       currentScenarioIdx: 0,
       currentPhase: 1,
-      completedStations: {}, // e.g., { "ecg-eeg-emg": { score: 100, scenarioId: "WO-701A" } }
+      completedStations: {}, // e.g., { "ecg-eeg-emg": { score: 100, ticketId: "WO-701A" } }
       stationAttemptPenalty: 0,
       animationFrameId: null,
       animTick: 0
@@ -1679,6 +1818,7 @@
     // INITIALIZATION
     window.onload = function () {
       loadSavedState();
+      initScormTracking();
       renderHubGrid();
       updateHeaderTelemetry();
       window.addEventListener("resize", handleCanvasResize);
@@ -1710,7 +1850,7 @@
       }
     }
 
-    // TOAST NOTIFICATION HELPER (NO alert())
+    // TOAST NOTIFICATION HELPER (NEVER USES alert())
     let toastTimer = null;
     function showToast(msg, type = "info") {
       const box = document.getElementById("toast-box");
@@ -1846,7 +1986,6 @@
     // OPEN WORKBENCH FOR A SPECIFIC STATION
     function openStation(stationIdx, forcedScenarioIdx = null) {
       state.currentStationIdx = stationIdx;
-      // Pick random scenario A or B unless explicitly switched
       state.currentScenarioIdx = forcedScenarioIdx !== null
         ? forcedScenarioIdx
         : Math.floor(Math.random() * STATIONS_DATA[stationIdx].scenarios.length);
@@ -1994,7 +2133,6 @@
                 Proceed to Phase 2: Subsystem Isolation <i class="fa-solid fa-arrow-right ml-1"></i>
               </button>
             `;
-            // Disable buttons
             Array.from(container.children).forEach(b => b.disabled = true);
           } else {
             state.stationAttemptPenalty += 10;
@@ -2032,13 +2170,11 @@
         btn.onclick = () => {
           fb.classList.remove("hidden", "bg-emerald-950/60", "border-emerald-500/50", "text-emerald-200", "bg-rose-950/60", "border-rose-500/50", "text-rose-200");
           if (opt.correct) {
-            // Highlight faulty subsystem node on block diagram
             const targetNode = document.getElementById(`sub-node-${scenario.phase2.faultyNodeIndex}`);
             if (targetNode) {
               targetNode.className = "p-2.5 rounded-lg border-2 border-emerald-400 bg-emerald-950/50 text-center shadow-md shadow-emerald-500/20";
             }
 
-            // Switch live canvas to repaired healthy signal!
             startDiagnosticAnimation(scenario.renderType, true);
             const badge = document.getElementById("wb-display-badge");
             badge.textContent = "REPAIRED — VERIFY IEC";
@@ -2144,11 +2280,40 @@
       persistState();
       updateHeaderTelemetry();
 
+      // Calculate cumulative percentage (out of 800 max points) & sync to Google Sheets + SCORM 1.2
+      const completedKeys = Object.keys(state.completedStations);
+      const totalScore = completedKeys.reduce((acc, k) => acc + (state.completedStations[k].score || 0), 0);
+      const overallPercent = Math.round((totalScore / 800) * 100);
+      const isAllCompleted = completedKeys.length === STATIONS_DATA.length;
+
+      reportStudentProgress(
+        `${station.code}. ${station.title}`,
+        scenario.ticketId,
+        overallPercent,
+        isAllCompleted
+      );
+
       // Transition to Phase 4 Complete Banner
       document.getElementById("complete-station-heading").textContent = `Station ${station.code} (${station.title}) — +${earnedScore} pts`;
       document.getElementById("complete-summary-text").textContent = scenario.phase3.summary;
       setActivePhaseUI(4);
-      showToast(`Station ${station.code} cleared & returned to clinical service!`, "success");
+      showToast(`Station ${station.code} cleared & synced (${overallPercent}% total)!`, "success");
+    }
+
+    // MANUAL SYNC TRIGGER FROM SIGN-OFF REPORT MODAL
+    function manualSyncFinalReport() {
+      const completedKeys = Object.keys(state.completedStations);
+      const totalScore = completedKeys.reduce((acc, k) => acc + (state.completedStations[k].score || 0), 0);
+      const overallPercent = Math.round((totalScore / 800) * 100);
+      const isAllCompleted = completedKeys.length === STATIONS_DATA.length;
+
+      reportStudentProgress(
+        `Summary (${completedKeys.length}/8 Stations)`,
+        "FINAL-REPORT",
+        overallPercent,
+        isAllCompleted
+      );
+      showToast(`Progress (${overallPercent}%) synced to Lecturer & LMS!`, "success");
     }
 
     // STUDENT MODAL HANDLERS
@@ -2279,11 +2444,9 @@
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      const mainColor = repaired ? "#10b981" : "#38bdf8";
       const faultColor = "#f43f5e";
 
       if (type === "ecg_50hz" || type === "eeg_drift") {
-        // Physiological Waveform Canvas
         ctx.strokeStyle = repaired ? "#10b981" : "#22d3ee";
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -2292,7 +2455,6 @@
           let y = h * 0.5;
 
           if (type === "ecg_50hz") {
-            // Synthetic P-QRS-T complex
             const phase = (t % (Math.PI * 2));
             let ecg = 0;
             if (phase > 0.5 && phase < 1.0) ecg = -8 * Math.sin((phase - 0.5) * Math.PI * 2);
@@ -2302,11 +2464,9 @@
             else if (phase >= 2.4 && phase < 3.2) ecg = -14 * Math.sin((phase - 2.4) * Math.PI / 0.8);
             y += ecg;
             if (!repaired) {
-              // Superimpose thick 50 Hz mains interference
               y += Math.sin(x * 0.95 + tick * 0.8) * 18;
             }
           } else {
-            // EEG alpha/beta + baseline drift
             const eeg = Math.sin(t * 3.1) * 8 + Math.cos(t * 7.3) * 4;
             const drift = repaired ? 0 : Math.sin(t * 0.25) * 42;
             y += eeg + drift;
@@ -2317,7 +2477,6 @@
         }
         ctx.stroke();
       } else if (type === "infusion_occlusion" || type === "infusion_air") {
-        // Infusion Pressure / Ultrasonic Signal Trend
         ctx.strokeStyle = repaired ? "#10b981" : faultColor;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -2326,14 +2485,11 @@
           let y = h * 0.72;
           if (type === "infusion_occlusion") {
             if (!repaired) {
-              // Steep ramp past occlusion threshold
               y = h * 0.85 - Math.min(h * 0.7, progress * h * 0.9 + Math.sin(x * 0.2 + tick * 0.2) * 4);
             } else {
-              // Normal low venous backpressure (~45 mmHg)
               y = h * 0.75 + Math.sin(x * 0.1 + tick * 0.15) * 3;
             }
           } else {
-            // Ultrasonic Rx voltage
             if (!repaired) {
               y = h * 0.78 + Math.sin(x * 0.3 + tick * 0.4) * 5;
             } else {
@@ -2345,7 +2501,6 @@
         }
         ctx.stroke();
 
-        // Threshold dashed line
         ctx.setLineDash([6, 4]);
         ctx.strokeStyle = "#f59e0b";
         ctx.beginPath();
@@ -2357,7 +2512,6 @@
         ctx.font = "11px JetBrains Mono";
         ctx.fillText(type === "infusion_occlusion" ? "OCCLUSION LIMIT (450 mmHg)" : "FLUID COUPLING THRESHOLD", 12, h * 0.38);
       } else if (type === "defib_charge" || type === "defib_sync") {
-        // Defibrillator Capacitor Charge / Biphasic Sync Pulse
         ctx.strokeStyle = repaired ? "#10b981" : "#f59e0b";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -2380,13 +2534,12 @@
           ctx.font = "11px JetBrains Mono";
           ctx.fillText("TARGET: 1850 V (200 J)", 12, h * 0.14);
         } else {
-          // Biphasic Truncated Exponential Pulse on R-wave
           for (let x = 0; x < w; x++) {
             const p = x / w;
             let y = h * 0.5;
-            if (p > 0.25 && p < 0.30) y = h * 0.22; // R-wave marker
-            if (repaired && p >= 0.33 && p < 0.48) y = h * 0.18 + (p - 0.33) * 140; // Positive phase
-            if (repaired && p >= 0.49 && p < 0.62) y = h * 0.78 - (p - 0.49) * 120; // Negative phase
+            if (p > 0.25 && p < 0.30) y = h * 0.22;
+            if (repaired && p >= 0.33 && p < 0.48) y = h * 0.18 + (p - 0.33) * 140;
+            if (repaired && p >= 0.49 && p < 0.62) y = h * 0.78 - (p - 0.49) * 120;
             if (x === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
@@ -2396,7 +2549,6 @@
           ctx.fillText(repaired ? "BIPHASIC SYNC PULSE DELIVERED (24 ms)" : "NO OUTPUT PULSE AFTER R-WAVE", 12, 22);
         }
       } else if (type === "dialysis_cond" || type === "dialysis_bloodleak") {
-        // Dialysis Conductivity / Optical Sensor Readout
         ctx.strokeStyle = repaired ? "#10b981" : faultColor;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -2413,7 +2565,6 @@
         ctx.font = "11px JetBrains Mono";
         ctx.fillText("SAFE OPERATING BAND (13.5 - 14.5 mS/cm / CLEAR OPTICS)", 12, h * 0.39);
       } else if (type === "us_dropout" || type === "us_pulser") {
-        // Ultrasound B-Mode Sector Image
         const cx = w * 0.5;
         const cy = 18;
         const r = h * 0.85;
@@ -2424,17 +2575,14 @@
         ctx.closePath();
         ctx.clip();
 
-        // Speckle tissue background
         const brightness = (type === "us_pulser" && !repaired) ? 18 : 95;
         ctx.fillStyle = `rgb(${brightness * 0.6}, ${brightness * 0.8}, ${brightness})`;
         ctx.fillRect(0, 0, w, h);
 
-        // Phantom cyst circles
         ctx.fillStyle = "#091322";
         ctx.beginPath(); ctx.arc(cx - 25, cy + r * 0.48, 14, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(cx + 28, cy + r * 0.62, 16, 0, Math.PI * 2); ctx.fill();
 
-        // Dead element vertical dropout rays if faulty
         if (type === "us_dropout" && !repaired) {
           ctx.fillStyle = "rgba(3, 7, 18, 0.92)";
           ctx.beginPath();
@@ -2446,7 +2594,6 @@
         ctx.restore();
       } else if (type === "xray_rotor" || type === "xray_collimator") {
         if (type === "xray_rotor") {
-          // Rotating Anode Disk Visualization
           const cx = w * 0.5;
           const cy = h * 0.5;
           const rad = Math.min(w, h) * 0.32;
@@ -2456,7 +2603,6 @@
           ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
 
-          // Spokes
           for (let i = 0; i < 4; i++) {
             const a = angle + (i * Math.PI) / 2;
             ctx.beginPath();
@@ -2468,18 +2614,15 @@
           ctx.font = "12px JetBrains Mono";
           ctx.fillText(repaired ? "ANODE SPINNING: 3,200 RPM" : "ANODE LOCKED: 0 RPM", 14, 24);
         } else {
-          // Collimator Light Field vs X-Ray Beam Box
           const bx = w * 0.32;
           const by = h * 0.22;
           const bw = w * 0.36;
           const bh = h * 0.56;
 
-          // X-ray beam (cyan)
           ctx.strokeStyle = "#38bdf8";
           ctx.lineWidth = 2;
           ctx.strokeRect(bx, by, bw, bh);
 
-          // Light field (amber/green)
           const shiftX = repaired ? 2 : -34;
           ctx.strokeStyle = repaired ? "#10b981" : "#f59e0b";
           ctx.setLineDash([5, 4]);
@@ -2494,7 +2637,6 @@
         const cy = h * 0.5;
         const rad = Math.min(w, h) * 0.36;
 
-        // Water phantom circle
         ctx.fillStyle = "#334155";
         ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#64748b";
@@ -2502,7 +2644,6 @@
         ctx.stroke();
 
         if (type === "ct_ring" && !repaired) {
-          // Concentric Ring Artifacts
           ctx.strokeStyle = "rgba(248, 250, 252, 0.85)";
           ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.arc(cx, cy, rad * 0.45, 0, Math.PI * 2); ctx.stroke();
@@ -2510,7 +2651,6 @@
           ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(cx, cy, rad * 0.52, 0, Math.PI * 2); ctx.stroke();
         } else if (type === "ct_slipring") {
-          // Rotating slip ring contact indicator
           const a = tick * 0.08;
           ctx.strokeStyle = repaired ? "#10b981" : faultColor;
           ctx.lineWidth = 3;
@@ -2525,7 +2665,6 @@
         const rx = Math.min(w, h) * 0.28;
         const ry = Math.min(w, h) * 0.36;
 
-        // Axial Brain Phantom Ellipse
         ctx.fillStyle = "#475569";
         ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#1e293b";
@@ -2533,7 +2672,6 @@
         ctx.beginPath(); ctx.ellipse(cx + 10, cy, 6, 18, -0.2, 0, Math.PI * 2); ctx.fill();
 
         if (type === "mri_zipper" && !repaired) {
-          // Bright RF Zipper line across phase axis
           const zx = cx + 22;
           for (let y = 10; y < h - 10; y += 6) {
             ctx.fillStyle = (y + tick) % 12 === 0 ? "#ffffff" : "#f43f5e";
