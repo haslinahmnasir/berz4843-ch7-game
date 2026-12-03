@@ -1,0 +1,2551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BERZ4843 | Chapter 7: Medical Device Troubleshooting Simulator</title>
+  <!-- Tailwind CSS for responsive layout & clean clinical UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono for technical readouts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome for clinical & engineering icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg-primary: #0b1120;
+      --bg-card: #111827;
+      --bg-panel: #1e293b;
+      --accent-cyan: #06b6d4;
+      --accent-blue: #3b82f6;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom subtle medical grid background */
+    .med-grid-bg {
+      background-image: 
+        linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Glow and interactive card transitions */
+    .station-card {
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .station-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 28px -8px rgba(6, 182, 212, 0.35);
+      border-color: rgba(6, 182, 212, 0.6);
+    }
+
+    .subsystem-node {
+      transition: all 0.2s ease;
+    }
+    .subsystem-node:hover:not(:disabled) {
+      transform: scale(1.015);
+      border-color: #38bdf8;
+      background-color: rgba(30, 41, 59, 0.95);
+    }
+
+    /* Pulse animation for active alarms */
+    @keyframes alarmPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .alarm-blink {
+      animation: alarmPulse 1.4s infinite;
+    }
+
+    /* Print styling for student submission report */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #certificate-printable, #certificate-printable * {
+        visibility: visible;
+      }
+      #certificate-printable {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+        color: black !important;
+        border: 2px solid #0f172a !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="med-grid-bg min-h-screen flex flex-col">
+
+  <!-- TOP NAVIGATION & TELEMETRY HEADER -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Course & Module Branding -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-md shadow-cyan-500/20">
+          <i class="fa-solid fa-heart-pulse text-white text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+              BERZ4843
+            </span>
+            <span class="text-xs text-slate-400 font-medium hidden sm:inline">Biomedical Engineering Maintenance</span>
+          </div>
+          <h1 class="text-sm sm:text-base font-bold text-white leading-tight">
+            Chapter 7: Medical Device Troubleshooting
+          </h1>
+        </div>
+      </div>
+
+      <!-- Student Status, Progress & Certificate Trigger -->
+      <div class="flex items-center gap-2 sm:gap-4">
+        <!-- Student ID Pill -->
+        <button onclick="openStudentModal()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm transition">
+          <i class="fa-solid fa-user-gear text-cyan-400"></i>
+          <span id="header-student-name" class="font-medium text-slate-200 max-w-[110px] sm:max-w-[160px] truncate">Set Student Name</span>
+          <i class="fa-solid fa-pen text-[10px] text-slate-400"></i>
+        </button>
+
+        <!-- Score Badge -->
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700">
+          <i class="fa-solid fa-award text-amber-400"></i>
+          <div class="text-xs">
+            <span class="text-slate-400 hidden md:inline">Score: </span>
+            <span id="header-score" class="font-mono-tech font-bold text-amber-300">0</span>
+            <span class="text-slate-500">/ 800</span>
+          </div>
+        </div>
+
+        <!-- Stations Cleared Badge -->
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700">
+          <i class="fa-solid fa-clipboard-check text-emerald-400"></i>
+          <span class="text-xs text-slate-300 font-mono-tech">
+            <span id="header-completed-count" class="font-bold text-emerald-400">0</span>/8 Cleared
+          </span>
+        </div>
+
+        <!-- Summary / Certificate Button -->
+        <button onclick="openCertificateModal()" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-emerald-900/30 flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-file-signature"></i>
+          <span class="hidden md:inline">Sign-Off Report</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Overall Mastery Progress Bar -->
+    <div class="w-full bg-slate-800 h-1.5">
+      <div id="global-progress-bar" class="bg-gradient-to-r from-cyan-400 via-blue-500 to-emerald-400 h-1.5 transition-all duration-500" style="width: 0%"></div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- VIEW 1: HOSPITAL CLINICAL ENGINEERING HUB (8 EQUIPMENT STATIONS) -->
+    <section id="hub-view" class="space-y-6">
+      <!-- Learning Outcomes Banner -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-2 max-w-3xl">
+            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-semibold">
+              <i class="fa-solid fa-bullseye"></i> Course Learning Outcomes (CLO)
+            </div>
+            <h2 class="text-xl sm:text-2xl font-bold text-white">
+              Biomedical Equipment Troubleshooting &amp; Return-to-Service Lab
+            </h2>
+            <div class="grid sm:grid-cols-2 gap-3 pt-1 text-xs sm:text-sm text-slate-300">
+              <div class="flex items-start gap-2.5 bg-slate-800/60 p-3 rounded-xl border border-slate-700/70">
+                <span class="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-300 font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                <p>Correlate clinical symptoms, waveform/imaging artifacts, and error codes with underlying subsystem failures across 8 clinical modalities.</p>
+              </div>
+              <div class="flex items-start gap-2.5 bg-slate-800/60 p-3 rounded-xl border border-slate-700/70">
+                <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                <p>Execute safe repair, functional QA verification, and electrical safety protocols compliant with <strong>IEC 60601</strong> &amp; <strong>IEC 62353</strong> prior to clinical release.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Controls -->
+          <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+            <button onclick="startNextIncompleteStation()" class="px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-play"></i>
+              <span id="btn-launch-next">Start Station 01</span>
+            </button>
+            <button onclick="resetAllProgress()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-rotate-left"></i> Reset Lab Progress
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8 Equipment Stations Grid -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <i class="fa-solid fa-hospital text-cyan-400"></i> Select Clinical Equipment Station (01 – 08)
+          </h3>
+          <span class="text-xs text-slate-400">Each station includes 2 randomized fault scenarios</span>
+        </div>
+
+        <div id="stations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Cards populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: ACTIVE TROUBLESHOOTING WORKBENCH -->
+    <section id="workbench-view" class="hidden space-y-5">
+      <!-- Top Breadcrumb & Scenario Switcher -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 px-4 py-3 rounded-2xl">
+        <button onclick="returnToHub()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium flex items-center gap-2 border border-slate-700 transition">
+          <i class="fa-solid fa-arrow-left"></i> Back to Equipment Map
+        </button>
+
+        <div class="flex items-center gap-2">
+          <span id="wb-station-code" class="px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300 font-mono-tech text-xs font-bold border border-cyan-500/30">01</span>
+          <h2 id="wb-station-title" class="text-base sm:text-lg font-bold text-white">ECG / EEG / EMG Monitor</h2>
+        </div>
+
+        <!-- Scenario Case Toggle (Case A vs Case B) -->
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-400 hidden sm:inline">Fault Case:</span>
+          <button id="btn-case-0" onclick="switchScenario(0)" class="px-3 py-1 rounded-lg text-xs font-semibold border transition">Case A</button>
+          <button id="btn-case-1" onclick="switchScenario(1)" class="px-3 py-1 rounded-lg text-xs font-semibold border transition">Case B</button>
+        </div>
+      </div>
+
+      <!-- 3-Phase Stepper Indicator -->
+      <div class="grid grid-cols-3 gap-2 sm:gap-4">
+        <div id="step-pill-1" class="p-3 rounded-xl border bg-slate-900/90 border-cyan-500/60 flex items-center gap-3">
+          <div class="w-7 h-7 rounded-full bg-cyan-500 text-slate-950 font-bold text-xs flex items-center justify-center shrink-0">1</div>
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-white truncate">Symptom &amp; Telemetry</p>
+            <p class="text-[11px] text-slate-400 truncate hidden sm:block">Analyze error &amp; signal</p>
+          </div>
+        </div>
+        <div id="step-pill-2" class="p-3 rounded-xl border bg-slate-900/50 border-slate-800 flex items-center gap-3 opacity-65">
+          <div class="w-7 h-7 rounded-full bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">2</div>
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-200 truncate">Subsystem Isolation</p>
+            <p class="text-[11px] text-slate-400 truncate hidden sm:block">Pinpoint root cause &amp; repair</p>
+          </div>
+        </div>
+        <div id="step-pill-3" class="p-3 rounded-xl border bg-slate-900/50 border-slate-800 flex items-center gap-3 opacity-65">
+          <div class="w-7 h-7 rounded-full bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">3</div>
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-200 truncate">IEC 60601 / 62353 QA</p>
+            <p class="text-[11px] text-slate-400 truncate hidden sm:block">Safety &amp; return-to-service</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN WORKBENCH SPLIT GRID -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- LEFT COLUMN (5 cols): LIVE DIAGNOSTIC MONITOR & CLINICAL TICKET -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Clinical Work Order Ticket -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-lg space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 alarm-blink"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Clinical Fault Ticket</span>
+              </div>
+              <span id="wb-ticket-id" class="font-mono-tech text-xs text-slate-400">WO-2026-01A</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-800/70 p-2.5 rounded-lg">
+                <span class="text-slate-400 block text-[11px]">Department</span>
+                <span id="wb-department" class="font-semibold text-slate-200">ICU Ward 3</span>
+              </div>
+              <div class="bg-slate-800/70 p-2.5 rounded-lg">
+                <span class="text-slate-400 block text-[11px]">Console Error Code</span>
+                <span id="wb-error-code" class="font-mono-tech font-bold text-amber-400">ERR_AC_HUM_50HZ</span>
+              </div>
+            </div>
+
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Reported Clinical Symptom</span>
+              <p id="wb-symptom-text" class="mt-1 text-sm text-slate-200 leading-relaxed bg-slate-800/40 p-3 rounded-xl border border-slate-700/60">
+                Loading symptom description...
+              </p>
+            </div>
+          </div>
+
+          <!-- Interactive Live Diagnostic Display (Canvas + Telemetry Readouts) -->
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-wave-square"></i> <span id="wb-display-title">Live Diagnostic Output</span>
+              </span>
+              <span id="wb-display-badge" class="px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                FAULT DETECTED
+              </span>
+            </div>
+
+            <!-- Responsive Canvas Container -->
+            <div class="relative w-full aspect-[16/10] bg-slate-900 rounded-xl overflow-hidden border border-slate-800">
+              <canvas id="diagnostic-canvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <!-- Key Telemetry Parameters -->
+            <div id="wb-telemetry-grid" class="grid grid-cols-3 gap-2 pt-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN (7 cols): INTERACTIVE TROUBLESHOOTING & IEC VERIFICATION PHASES -->
+        <div class="lg:col-span-7">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl min-h-[460px] flex flex-col justify-between">
+            
+            <!-- PHASE 1: INITIAL OBSERVATION & HYPOTHESIS -->
+            <div id="phase-1-container" class="space-y-4">
+              <div class="flex items-center gap-2 text-cyan-400 text-xs font-bold uppercase tracking-wider">
+                <i class="fa-solid fa-magnifying-glass-chart"></i> Phase 1: Clinical &amp; Signal Correlation
+              </div>
+              <h3 class="text-lg sm:text-xl font-bold text-white">
+                Inspect the diagnostic telemetry and identify the primary failure pattern
+              </h3>
+              <p class="text-sm text-slate-300">
+                Review the clinical symptom, error code, and live waveform/imaging artifact on the left. Which technical observation best characterizes this fault?
+              </p>
+
+              <div id="phase-1-options" class="space-y-2.5 pt-2">
+                <!-- Options injected via JS -->
+              </div>
+
+              <div id="phase-1-feedback" class="hidden p-4 rounded-xl text-sm border"></div>
+            </div>
+
+            <!-- PHASE 2: SUBSYSTEM FAULT ISOLATION & CORRECTIVE REPAIR -->
+            <div id="phase-2-container" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+                  <i class="fa-solid fa-microchip"></i> Phase 2: Subsystem Fault Isolation &amp; Repair
+                </span>
+                <span class="text-xs text-slate-400">Select the faulty module &amp; repair action</span>
+              </div>
+              <h3 class="text-lg sm:text-xl font-bold text-white">
+                Which internal subsystem has failed, and what corrective maintenance is required?
+              </h3>
+
+              <!-- Visual Subsystem Architecture Strip -->
+              <div id="subsystem-diagram" class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <!-- Block diagram nodes injected via JS -->
+              </div>
+
+              <div id="phase-2-options" class="space-y-2.5">
+                <!-- Subsystem + Repair choices injected via JS -->
+              </div>
+
+              <div id="phase-2-feedback" class="hidden p-4 rounded-xl text-sm border"></div>
+            </div>
+
+            <!-- PHASE 3: IEC 60601 & IEC 62353 VERIFICATION & ELECTRICAL SAFETY -->
+            <div id="phase-3-container" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+                  <i class="fa-solid fa-shield-halved"></i> Phase 3: IEC 60601 &amp; IEC 62353 Return-to-Service
+                </span>
+                <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[11px] font-mono-tech">
+                  MANDATORY COMPLIANCE
+                </span>
+              </div>
+              <h3 class="text-lg sm:text-xl font-bold text-white">
+                Execute Safety &amp; Functional Verification Prior to Clinical Release
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-300">
+                Select <strong class="text-emerald-300">all required verification &amp; electrical safety protocols</strong> (and avoid unsafe or invalid actions) before signing off the device.
+              </p>
+
+              <!-- Interactive IEC Safety Checklist -->
+              <div id="phase-3-checklist" class="space-y-2.5">
+                <!-- Checkboxes injected via JS -->
+              </div>
+
+              <!-- Simulated Electrical Safety Analyzer Quick Readout -->
+              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 grid grid-cols-3 gap-2 text-center font-mono-tech">
+                <div>
+                  <span class="text-[10px] text-slate-400 block">PROTECTIVE EARTH</span>
+                  <span id="iec-pe-val" class="text-xs sm:text-sm font-bold text-slate-500">--- Ω</span>
+                </div>
+                <div>
+                  <span class="text-[10px] text-slate-400 block">EQUIP. LEAKAGE</span>
+                  <span id="iec-leak-val" class="text-xs sm:text-sm font-bold text-slate-500">--- µA</span>
+                </div>
+                <div>
+                  <span class="text-[10px] text-slate-400 block">FUNCTIONAL QA</span>
+                  <span id="iec-qa-val" class="text-xs sm:text-sm font-bold text-slate-500">PENDING</span>
+                </div>
+              </div>
+
+              <div id="phase-3-feedback" class="hidden p-4 rounded-xl text-sm border"></div>
+
+              <div class="pt-2 flex flex-wrap items-center justify-end gap-3">
+                <button id="btn-verify-rts" onclick="evaluatePhase3()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2 transition">
+                  <i class="fa-solid fa-clipboard-check"></i> Run IEC Safety Verification &amp; Sign Off
+                </button>
+              </div>
+            </div>
+
+            <!-- PHASE 4: STATION CLEARED SUMMARY FOOTER -->
+            <div id="phase-4-complete" class="hidden space-y-4">
+              <div class="p-5 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 space-y-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 text-2xl">
+                    <i class="fa-solid fa-circle-check"></i>
+                  </div>
+                  <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Equipment Returned to Clinical Service</span>
+                    <h4 id="complete-station-heading" class="text-lg font-bold text-white">Station Cleared!</h4>
+                  </div>
+                </div>
+                <p id="complete-summary-text" class="text-sm text-slate-200 leading-relaxed"></p>
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <button onclick="returnToHub()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold border border-slate-600 transition">
+                    Return to Equipment Map
+                  </button>
+                  <button onclick="goToNextStation()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-bold shadow-md transition">
+                    Next Equipment Station <i class="fa-solid fa-arrow-right ml-1"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL 1: STUDENT NAME & MATRIC NUMBER ENTRY -->
+  <div id="student-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-id-card text-cyan-400"></i> Student Lab Registration
+        </h3>
+        <button onclick="closeStudentModal()" class="text-slate-400 hover:text-white">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-300">
+        Enter your full name and matric/ID number. This will appear on your BERZ4843 Chapter 7 Sign-Off Report for class submission.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Student Full Name</label>
+          <input id="input-student-name" type="text" placeholder="e.g., Aina Binti Zulkifli" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-cyan-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Matric / Student ID</label>
+          <input id="input-student-id" type="text" placeholder="e.g., B022210145" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm font-mono-tech focus:outline-none focus:border-cyan-400" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeStudentModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Cancel</button>
+        <button onclick="saveStudentInfo()" class="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">Save Details</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CLINICAL ENGINEERING SIGN-OFF CERTIFICATE / REPORT -->
+  <div id="certificate-modal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div id="certificate-printable" class="bg-slate-900 border-2 border-cyan-500/40 rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl space-y-5 my-auto">
+      <div class="flex items-start justify-between border-b border-slate-700 pb-4">
+        <div>
+          <span class="px-2.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-xs font-bold uppercase tracking-wider">
+            BERZ4843 Biomedical Engineering Maintenance
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-1">
+            Chapter 7: Medical Device Troubleshooting Lab Report
+          </h2>
+          <p class="text-xs text-slate-400">IEC 60601 &amp; IEC 62353 Return-to-Service Competency Verification</p>
+        </div>
+        <button onclick="closeCertificateModal()" class="no-print text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+      </div>
+
+      <!-- Student & Score Metadata -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-800/70 p-4 rounded-xl border border-slate-700">
+        <div>
+          <span class="text-[11px] text-slate-400 block">Student Name</span>
+          <span id="cert-name" class="text-sm font-bold text-white">Guest Student</span>
+        </div>
+        <div>
+          <span class="text-[11px] text-slate-400 block">Matric ID</span>
+          <span id="cert-id" class="text-sm font-mono-tech font-bold text-cyan-300">N/A</span>
+        </div>
+        <div>
+          <span class="text-[11px] text-slate-400 block">Stations Cleared</span>
+          <span id="cert-stations" class="text-sm font-mono-tech font-bold text-emerald-400">0 / 8</span>
+        </div>
+        <div>
+          <span class="text-[11px] text-slate-400 block">Total Score</span>
+          <span id="cert-score" class="text-sm font-mono-tech font-bold text-amber-300">0 / 800</span>
+        </div>
+      </div>
+
+      <!-- Station Breakdown Table -->
+      <div class="space-y-2">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">Equipment Verification Log</h4>
+        <div id="cert-station-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-700 no-print">
+        <span id="cert-timestamp" class="text-[11px] text-slate-400 font-mono-tech"></span>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i> Print / Save PDF
+          </button>
+          <button onclick="closeCertificateModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM TOAST MESSAGE BOX (NEVER USES alert()) -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-800 border border-cyan-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all">
+    <i id="toast-icon" class="fa-solid fa-circle-info text-cyan-400 text-lg"></i>
+    <p id="toast-message" class="text-xs sm:text-sm font-medium"></p>
+  </div>
+
+  <!-- APPLICATION LOGIC & SIMULATION ENGINE -->
+  <script>
+    /**
+     * BERZ4843 BIOMEDICAL ENGINEERING MAINTENANCE
+     * Chapter 7: Medical Device Troubleshooting — Full Curriculum Dataset
+     * Covers all 8 subtopics (01 to 08) with 2 realistic scenarios each (16 total).
+     */
+    const STATIONS_DATA = [
+      {
+        code: "01",
+        id: "ecg-eeg-emg",
+        title: "ECG / EEG / EMG",
+        subtitle: "Physiological Monitors",
+        icon: "fa-heart-pulse",
+        color: "cyan",
+        subsystems: ["Lead Wires & Electrodes", "Right-Leg Drive (RLD)", "Instrumentation Amp", "Isolation & ADC"],
+        scenarios: [
+          {
+            ticketId: "WO-701A",
+            department: "Coronary Care Unit (CCU)",
+            errorCode: "WARN_50HZ_MAINS_NOISE",
+            symptom: "12-lead ECG trace shows thick sinusoidal 50 Hz interference obscuring P-waves and ST-segments across all limb leads, even when the patient lies completely still.",
+            displayTitle: "Real-Time Lead II ECG Trace (25 mm/s)",
+            telemetry: [
+              { label: "Mains Hum", value: "50.0 Hz", status: "bad" },
+              { label: "CMRR", value: "54 dB (Low)", status: "bad" },
+              { label: "RLD Potential", value: "380 mV", status: "bad" }
+            ],
+            renderType: "ecg_50hz",
+            phase1: {
+              options: [
+                {
+                  text: "Severe 50 Hz common-mode powerline interference due to degraded Common-Mode Rejection Ratio (CMRR) or Right-Leg Drive (RLD) feedback loss.",
+                  correct: true,
+                  rationale: "Correct! A uniform 50 Hz sinusoidal thickening across multiple leads indicates common-mode AC mains coupling that is not being actively canceled by the Right-Leg Drive (RLD) circuit."
+                },
+                {
+                  text: "Ventricular fibrillation arrhythmia requiring immediate unsynchronized defibrillation.",
+                  correct: false,
+                  rationale: "Incorrect. Look closely at the uniform 50 Hz periodic oscillation superimposed on regular QRS complexes—this is electrical interference, not VF."
+                },
+                {
+                  text: "Low paper speed setting on the thermal chart recorder.",
+                  correct: false,
+                  rationale: "Incorrect. Chart speed alters horizontal time scaling, whereas this thick vertical oscillation is 50 Hz AC line noise."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 1,
+              options: [
+                {
+                  text: "Right-Leg Drive (RLD) & RA/RL Lead Cable Shielding — Replace broken RL/neutral reference lead and verify RLD op-amp feedback.",
+                  correct: true,
+                  rationale: "Spot on! The Right-Leg Drive (RLD) circuit senses common-mode mains voltage and feeds an inverted signal back to cancel 50/60 Hz hum. An open RL lead or failed RLD amplifier causes severe AC interference."
+                },
+                {
+                  text: "LCD Backlight Inverter — Replace the display screen assembly.",
+                  correct: false,
+                  rationale: "Incorrect. The display screen renders the digital waveform properly; the interference originates in the analog biopotential front-end."
+                },
+                {
+                  text: "Main AC Power Transformer — Rewind primary mains coil.",
+                  correct: false,
+                  rationale: "Incorrect. Replacing the mains transformer does not fix broken patient reference (RLD) lead continuity."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.08 Ω",
+              leakageReading: "14 µA",
+              qaReading: "12-Lead Sim PASS",
+              checklist: [
+                { id: "c1", text: "Verify patient auxiliary & enclosure leakage currents (< 10 µA CF normal condition) per IEC 60601-1 / IEC 62353.", required: true },
+                { id: "c2", text: "Measure Protective Earth resistance (< 0.2 Ω) using electrical safety analyzer.", required: true },
+                { id: "c3", text: "Connect calibrated ECG patient simulator (60 BPM, 1 mV) and verify clean baseline & 50 Hz notch/CMRR suppression.", required: true },
+                { id: "c4", text: "Bypass the galvanic optical isolation barrier to boost ECG signal amplitude.", required: false }
+              ],
+              summary: "Repaired Right-Leg Drive (RLD) reference path, verified CF patient leakage current (< 10 µA) and protective earth continuity (< 0.2 Ω) per IEC 62353, and validated clean 1 mV ECG simulator output."
+            }
+          },
+          {
+            ticketId: "WO-701B",
+            department: "Neurology EMG/EEG Lab",
+            errorCode: "ERR_IMPEDANCE_HIGH_CH3",
+            symptom: "During EEG monitoring, Channel 3 exhibits severe low-frequency baseline drift (< 1 Hz) and intermittent 'Lead Off / High Impedance (> 50 kΩ)' alerts.",
+            displayTitle: "EEG Channel 3 & Impedance Meter",
+            telemetry: [
+              { label: "Ch3 Impedance", value: "68 kΩ", status: "bad" },
+              { label: "Baseline Drift", value: "0.4 Hz", status: "bad" },
+              { label: "ADC Status", value: "Saturating", status: "warn" }
+            ],
+            renderType: "eeg_drift",
+            phase1: {
+              options: [
+                {
+                  text: "High electrode-skin contact impedance causing half-cell potential drift and input amplifier saturation.",
+                  correct: true,
+                  rationale: "Correct! High contact impedance (> 10 kΩ for EEG) creates a voltage divider error and amplifies slow electrochemical half-cell potential drift."
+                },
+                {
+                  text: "Complete failure of the hospital backup generator.",
+                  correct: false,
+                  rationale: "Incorrect. The monitor is powered and displaying waveforms; the fault is isolated to Channel 3 signal acquisition."
+                },
+                {
+                  text: "Defective cooling fan inside the central nurse station server.",
+                  correct: false,
+                  rationale: "Incorrect. Server cooling does not cause single-channel low-frequency electrochemical baseline drift."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 0,
+              options: [
+                {
+                  text: "Lead Wires & Ag/AgCl Electrodes — Replace fractured Channel 3 micro-coaxial lead wire and re-prep Ag/AgCl electrode interface.",
+                  correct: true,
+                  rationale: "Correct! Internal conductor breakage near the electrode cup or oxidized Ag/AgCl plating causes high impedance (> 50 kΩ) and severe low-frequency baseline wander."
+                },
+                {
+                  text: "Isolation & ADC — Desolder and replace the 24-bit ADC chip.",
+                  correct: false,
+                  rationale: "Incorrect. Other channels sharing the multiplexed ADC work normally; the fault is upstream at the Channel 3 electrode/lead wire."
+                },
+                {
+                  text: "Power Supply Battery — Replace the internal lithium-ion battery pack.",
+                  correct: false,
+                  rationale: "Incorrect. Battery replacement will not resolve single-channel high contact impedance."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.11 Ω",
+              leakageReading: "18 µA",
+              qaReading: "Impedance < 5 kΩ",
+              checklist: [
+                { id: "c1", text: "Perform IEC 62353 equipment & applied-part leakage current test across patient inputs.", required: true },
+                { id: "c2", text: "Verify Protective Earth resistance (< 0.2 Ω) and mains cord strain relief.", required: true },
+                { id: "c3", text: "Test Channel 3 impedance (< 5 kΩ) and inject 50 µVpp EEG calibration pulse to confirm flat baseline.", required: true },
+                { id: "c4", text: "Apply conductive mains gel directly onto the AC power plug pins.", required: false }
+              ],
+              summary: "Replaced damaged Channel 3 EEG lead assembly, confirmed < 5 kΩ impedance and 50 µV calibration accuracy, and passed IEC 62353 electrical safety verification."
+            }
+          }
+        ]
+      },
+      {
+        code: "02",
+        id: "infusion-pump",
+        title: "Infusion Pump",
+        subtitle: "Volumetric & Syringe Delivery",
+        icon: "fa-droplet",
+        color: "blue",
+        subsystems: ["Peristaltic Mechanism", "Ultrasonic Air Sensor", "Pressure Strain Gauge", "Stepper Motor & Battery"],
+        scenarios: [
+          {
+            ticketId: "WO-702A",
+            department: "Pediatric ICU",
+            errorCode: "ALM_DOWNSTREAM_OCCL_04",
+            symptom: "Infusion pump triggers 'DOWNSTREAM OCCLUSION' alarm within 10 seconds of starting a 50 mL/hr saline infusion, even though the IV line and roller clamp are completely open.",
+            displayTitle: "Downstream Line Pressure Sensor Profile",
+            telemetry: [
+              { label: "Set Flow Rate", value: "50.0 mL/h", status: "ok" },
+              { label: "Measured Press.", value: "980 mmHg", status: "bad" },
+              { label: "Actual Line", value: "Patent (Open)", status: "ok" }
+            ],
+            renderType: "infusion_occlusion",
+            phase1: {
+              options: [
+                {
+                  text: "False-positive downstream occlusion alarm caused by drifted or damaged pressure transducer readings exceeding the alarm threshold.",
+                  correct: true,
+                  rationale: "Correct! The telemetry shows an erratic 980 mmHg reading despite a physically open IV line, indicating a faulty downstream pressure sensor or calibration drift."
+                },
+                {
+                  text: "Depleted backup NiMH battery preventing the stepper motor from turning.",
+                  correct: false,
+                  rationale: "Incorrect. The pump is running on AC mains and immediately detects high pressure upon pumping."
+                },
+                {
+                  text: "Ambient room light interfering with the LCD touch screen.",
+                  correct: false,
+                  rationale: "Incorrect. Ambient light does not cause downstream hydraulic pressure sensor trips."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 2,
+              options: [
+                {
+                  text: "Pressure Strain Gauge — Clean crystallized saline residue from the downstream force sensor diaphragm, replace if drifted, and recalibrate zero/span.",
+                  correct: true,
+                  rationale: "Correct! Dried saline/medication ingress on the downstream strain gauge diaphragm or a cracked piezoresistive sensor causes false high-pressure occlusion trips."
+                },
+                {
+                  text: "Ultrasonic Air Sensor — Replace the air-in-line piezoelectric emitter.",
+                  correct: false,
+                  rationale: "Incorrect. An air-in-line fault triggers an 'AIR IN LINE' alarm, whereas this unit reports 'DOWNSTREAM OCCLUSION'."
+                },
+                {
+                  text: "AC Power Cord — Replace the external hospital-grade power cable.",
+                  correct: false,
+                  rationale: "Incorrect. The power cord has no relation to downstream line pressure sensing."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.09 Ω",
+              leakageReading: "22 µA",
+              qaReading: "Flow ±1.2% / 450 mmHg",
+              checklist: [
+                { id: "c1", text: "Perform IEC 60601-2-24 / IEC 62353 protective earth (< 0.2 Ω) and enclosure leakage current test.", required: true },
+                { id: "c2", text: "Verify occlusion alarm trip threshold using a calibrated digital pressure gauge (e.g., 450 ± 50 mmHg).", required: true },
+                { id: "c3", text: "Perform volumetric/gravimetric flow rate accuracy test (within ±5% over test interval).", required: true },
+                { id: "c4", text: "Disable the occlusion alarm in service mode permanently so nurses are not disturbed.", required: false }
+              ],
+              summary: "Cleaned and recalibrated downstream pressure strain gauge, verified occlusion threshold (450 mmHg) and ±1.2% flow accuracy per IEC 60601-2-24, and passed IEC 62353 electrical safety."
+            }
+          },
+          {
+            ticketId: "WO-702B",
+            department: "Oncology Infusion Ward",
+            errorCode: "ALM_AIR_IN_LINE_ERR",
+            symptom: "Pump repeatedly halts chemotherapy infusion with 'AIR IN LINE' alarm despite a fully primed, bubble-free IV tubing set properly seated in the channel.",
+            displayTitle: "Ultrasonic Air-in-Line Receiver Signal",
+            telemetry: [
+              { label: "Bubble Status", value: "None Visible", status: "ok" },
+              { label: "Rx Amplitude", value: "0.12 V (Low)", status: "bad" },
+              { label: "Coupling Gel", value: "Dried/Fouled", status: "warn" }
+            ],
+            renderType: "infusion_air",
+            phase1: {
+              options: [
+                {
+                  text: "Attenuated ultrasonic transmission across the IV tubing due to dried residue/air gap or failed ultrasonic transducer element.",
+                  correct: true,
+                  rationale: "Correct! Ultrasonic air detectors rely on acoustic coupling through fluid-filled tubing; fouling or transducer degradation drops the received signal below threshold, mimicking air."
+                },
+                {
+                  text: "Excessive mains voltage from the hospital wall outlet.",
+                  correct: false,
+                  rationale: "Incorrect. Wall voltage fluctuations do not selectively attenuate the ultrasonic receiver amplitude."
+                },
+                {
+                  text: "Worn peristaltic rotor bearings causing over-infusion.",
+                  correct: false,
+                  rationale: "Incorrect. Over-infusion is a flow rate issue, not a false-positive air-in-line detection."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 1,
+              options: [
+                {
+                  text: "Ultrasonic Air Sensor — Clean acoustic sensor faces of dried residue and replace faulty ultrasonic transmitter/receiver module.",
+                  correct: true,
+                  rationale: "Correct! Ultrasonic waves attenuate heavily in air or dried residue. Restoring clean acoustic coupling or replacing the degraded piezo sensor resolves false air alarms."
+                },
+                {
+                  text: "Stepper Motor & Battery — Replace the stepper motor driver IC.",
+                  correct: false,
+                  rationale: "Incorrect. The stepper motor stops because the air sensor commands a safety halt."
+                },
+                {
+                  text: "Pole Clamp — Tighten the IV pole mounting bracket.",
+                  correct: false,
+                  rationale: "Incorrect. Mechanical mounting does not fix attenuated ultrasonic sensor voltage."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.10 Ω",
+              leakageReading: "19 µA",
+              qaReading: "50 µL Bubble Trip OK",
+              checklist: [
+                { id: "c1", text: "Test air-in-line detector sensitivity with a calibrated 50 µL / 100 µL air bolus test tubing set.", required: true },
+                { id: "c2", text: "Verify flow rate accuracy and battery backup autonomy on Infusion Device Analyzer.", required: true },
+                { id: "c3", text: "Complete IEC 62353 protective earth and leakage current verification prior to release.", required: true },
+                { id: "c4", text: "Tape over the ultrasonic sensor slot so it always reads fluid present.", required: false }
+              ],
+              summary: "Serviced ultrasonic air-in-line detector, verified 50 µL bolus trip sensitivity and volumetric accuracy, and completed IEC 62353 safety testing."
+            }
+          }
+        ]
+      },
+      {
+        code: "03",
+        id: "defibrillator",
+        title: "Defibrillator",
+        subtitle: "Biphasic Life-Support",
+        icon: "fa-bolt",
+        color: "amber",
+        subsystems: ["HV Charging Circuit", "Energy Storage Capacitor", "H-Bridge Biphasic Relay", "Paddle/Pad & ECG Sync"],
+        scenarios: [
+          {
+            ticketId: "WO-703A",
+            department: "Emergency Department Resus Bay 1",
+            errorCode: "ERR_CHG_TIMEOUT_09",
+            symptom: "During daily shift check at 200 J, the defibrillator takes over 22 seconds to charge and aborts with 'CHARGE TIMEOUT / ENERGY NOT REACHED'.",
+            displayTitle: "HV Capacitor Charge Curve (Target: 200 J)",
+            telemetry: [
+              { label: "Target Energy", value: "200 J", status: "ok" },
+              { label: "Charge Time", value: "> 22.0 s", status: "bad" },
+              { label: "Cap Voltage", value: "1120 / 1850 V", status: "bad" }
+            ],
+            renderType: "defib_charge",
+            phase1: {
+              options: [
+                {
+                  text: "Failure of the high-voltage charging converter or degraded energy storage capacitor preventing full voltage buildup within IEC time limits (< 15 s).",
+                  correct: true,
+                  rationale: "Correct! The exponential charging curve plateaus well below 1850 V and exceeds the maximum allowable charge time."
+                },
+                {
+                  text: "Thermal printer paper jam inside the ECG strip recorder.",
+                  correct: false,
+                  rationale: "Incorrect. A paper jam does not prevent the high-voltage capacitor from charging."
+                },
+                {
+                  text: "SpO2 finger sensor cable disconnected from auxiliary port.",
+                  correct: false,
+                  rationale: "Incorrect. Auxiliary SpO2 monitoring is independent of high-voltage defibrillation charging."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 0,
+              options: [
+                {
+                  text: "HV Charging Circuit & Storage Capacitor — Safely discharge capacitor via bleed resistor, replace degraded HV flyback charging module / storage capacitor.",
+                  correct: true,
+                  rationale: "Correct! Following strict high-voltage bleed-down safety, replacing the failing HV charging circuit or leaky storage capacitor restores rapid (< 7 s) charging to 200 J / 360 J."
+                },
+                {
+                  text: "ECG Sync Module — Recalibrate R-wave detection gain.",
+                  correct: false,
+                  rationale: "Incorrect. R-wave sync controls discharge timing during cardioversion, not HV charging rate."
+                },
+                {
+                  text: "External Paddle Release Latch — Lubricate mechanical paddle locks.",
+                  correct: false,
+                  rationale: "Incorrect. Mechanical latches do not affect high-voltage capacitor charging."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.07 Ω",
+              leakageReading: "28 µA",
+              qaReading: "200J -> 199.4J (5.2s)",
+              checklist: [
+                { id: "c1", text: "Verify internal safety dump/bleed resistor discharges stored energy automatically when disarmed.", required: true },
+                { id: "c2", text: "Test delivered energy into a 50 Ω Defibrillator Analyzer at 50 J, 200 J, and 360 J (tolerance ±15% or ±3 J) & verify charge time < 10 s.", required: true },
+                { id: "c3", text: "Perform IEC 60601-2-4 & IEC 62353 protective earth, leakage current, and high-voltage paddle insulation checks.", required: true },
+                { id: "c4", text: "Test paddle discharge by shorting the two metal paddles together in mid-air.", required: false }
+              ],
+              summary: "Replaced faulty HV charging board, verified 200 J & 360 J biphasic discharge into 50 Ω analyzer (5.2 s charge time), and passed IEC 60601-2-4 / 62353 safety compliance."
+            }
+          },
+          {
+            ticketId: "WO-703B",
+            department: "Cardiac Cath Lab",
+            errorCode: "ERR_SYNC_DISCHARGE_FAIL",
+            symptom: "During synchronized cardioversion for atrial fibrillation, the defibrillator detects R-waves on screen but fails to deliver shock when Shock button is held.",
+            displayTitle: "Synchronized Cardioversion R-Wave Gate",
+            telemetry: [
+              { label: "R-Wave Marker", value: "Active", status: "ok" },
+              { label: "Sync Gate Pulse", value: "Missing", status: "bad" },
+              { label: "H-Bridge Relay", value: "Open Fault", status: "bad" }
+            ],
+            renderType: "defib_sync",
+            phase1: {
+              options: [
+                {
+                  text: "Faulty H-bridge output switching relay/IGBT or missing sync trigger gate preventing energy transfer to the 50 Ω patient load.",
+                  correct: true,
+                  rationale: "Correct! R-wave markers appear, confirming ECG sensing works, but the output H-bridge relay/IGBT gate fails to close and deliver the biphasic pulse."
+                },
+                {
+                  text: "Low battery in the wall clock inside the Cath Lab.",
+                  correct: false,
+                  rationale: "Incorrect. External room clocks have no connection to the defibrillator sync circuit."
+                },
+                {
+                  text: "Excessive conductive gel on the multifunction therapy pads.",
+                  correct: false,
+                  rationale: "Incorrect. Proper gel lowers transthoracic impedance and aids delivery rather than blocking sync trigger."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 2,
+              options: [
+                {
+                  text: "H-Bridge Biphasic Relay / IGBT Driver — Replace welded/open HV output isolation relay and verify sync trigger optocoupler.",
+                  correct: true,
+                  rationale: "Correct! Replacing the defective HV output switching relay/IGBT driver restores synchronized biphasic discharge within 60 ms of the R-wave peak."
+                },
+                {
+                  text: "AC Mains Fuse — Replace the 5 A input mains fuse.",
+                  correct: false,
+                  rationale: "Incorrect. The unit powers on and charges normally; a blown mains fuse would prevent AC operation."
+                },
+                {
+                  text: "Thermal Recorder Printhead — Clean printhead with isopropyl alcohol.",
+                  correct: false,
+                  rationale: "Incorrect. Cleaning the printer will not fix HV output switching."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.08 Ω",
+              leakageReading: "25 µA",
+              qaReading: "Sync Delay: 24 ms",
+              checklist: [
+                { id: "c1", text: "Verify synchronized cardioversion R-wave-to-shock delay (< 60 ms) on Defibrillator Analyzer.", required: true },
+                { id: "c2", text: "Confirm biphasic truncated exponential waveform shape & delivered energy accuracy across 50 Ω load.", required: true },
+                { id: "c3", text: "Execute IEC 62353 protective earth resistance (< 0.2 Ω) and patient/enclosure leakage tests.", required: true },
+                { id: "c4", text: "Leave defibrillator charged to 360 J while returning it to the crash cart.", required: false }
+              ],
+              summary: "Repaired H-bridge HV output relay & sync gate, verified 24 ms R-wave sync delay (< 60 ms IEC limit), and passed IEC 62353 safety protocols."
+            }
+          }
+        ]
+      },
+      {
+        code: "04",
+        id: "dialysis",
+        title: "Hemodialysis Machine",
+        subtitle: "Renal Replacement Therapy",
+        icon: "fa-filter-circle-dollar",
+        color: "teal",
+        subsystems: ["Blood Pump & Air Trap", "Optical Blood Leak Det.", "Proportioning & Conductivity", "Heater & Ultrafiltration"],
+        scenarios: [
+          {
+            ticketId: "WO-704A",
+            department: "Renal Dialysis Unit",
+            errorCode: "ALM_COND_HIGH_15.8",
+            symptom: "Machine enters bypass mode during preparation with 'DIALYSATE CONDUCTIVITY HIGH (15.8 mS/cm)' alarm; normal clinical range is 13.5–14.5 mS/cm.",
+            displayTitle: "Dialysate Proportioning & Conductivity Trend",
+            telemetry: [
+              { label: "Conductivity", value: "15.8 mS/cm", status: "bad" },
+              { label: "Temp", value: "37.0 °C", status: "ok" },
+              { label: "Bypass Valve", value: "Active (Safe)", status: "warn" }
+            ],
+            renderType: "dialysis_cond",
+            phase1: {
+              options: [
+                {
+                  text: "Abnormal electrolyte concentration in dialysate caused by concentrate proportioning pump drift or fouled conductivity cell.",
+                  correct: true,
+                  rationale: "Correct! Conductivity directly reflects ionic concentration (Na+/HCO3-). A reading of 15.8 mS/cm triggers the protective bypass valve to prevent hypernatremia/hemolysis."
+                },
+                {
+                  text: "Venous needle dislodgement from the patient's fistula.",
+                  correct: false,
+                  rationale: "Incorrect. The machine is in preparation mode before patient connection, and venous dislodgement affects venous pressure, not dialysate conductivity."
+                },
+                {
+                  text: "Broken caster wheel brake on the machine base.",
+                  correct: false,
+                  rationale: "Incorrect. Mechanical caster brakes do not affect dialysate electrolyte mixing."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 2,
+              options: [
+                {
+                  text: "Proportioning & Conductivity — Inspect acid/bicarbonate concentrate pump seals, descale/clean conductivity cell, and calibrate against reference meter.",
+                  correct: true,
+                  rationale: "Correct! Worn concentrate proportioning pump O-rings or carbonate scaling on the conductivity electrodes cause inaccurate proportioning and high conductivity alarms."
+                },
+                {
+                  text: "Optical Blood Leak Detector — Replace the red/green LED sensor in the effluent line.",
+                  correct: false,
+                  rationale: "Incorrect. The optical blood leak sensor monitors hemoglobin in spent dialysate, not fresh dialysate conductivity."
+                },
+                {
+                  text: "Blood Roller Pump Occlusion — Loosen arterial blood pump rollers.",
+                  correct: false,
+                  rationale: "Incorrect. The extracorporeal blood pump is separate from the hydraulic dialysate proportioning loop."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.09 Ω",
+              leakageReading: "34 µA",
+              qaReading: "14.0 mS/cm | pH 7.32",
+              checklist: [
+                { id: "c1", text: "Verify dialysate conductivity (14.0 ± 0.2 mS/cm), temperature (37.0 °C), and pH (7.2–7.4) using an independent calibrated reference meter.", required: true },
+                { id: "c2", text: "Confirm automatic bypass valve diversion triggers immediately when simulated conductivity is forced out of limits.", required: true },
+                { id: "c3", text: "Run full chemical/heat disinfection rinse cycle and pass IEC 60601-2-16 & IEC 62353 electrical safety tests.", required: true },
+                { id: "c4", text: "Widen conductivity alarm limits to 10.0–20.0 mS/cm to prevent future bypass alarms.", required: false }
+              ],
+              summary: "Serviced concentrate proportioning pump & descaled conductivity cell, verified 14.0 mS/cm and pH 7.32 on reference meter, and completed IEC 60601-2-16 / 62353 safety checks."
+            }
+          },
+          {
+            ticketId: "WO-704B",
+            department: "Outpatient Hemodialysis Bay 4",
+            errorCode: "ALM_BLOOD_LEAK_OPT",
+            symptom: "Machine triggers 'BLOOD LEAK DETECTED' alarm in the spent dialysate line, stopping the blood pump, though dialysate effluent is completely clear and dialyzer fibers are intact.",
+            displayTitle: "Optical Blood Leak Detector Photodiode Output",
+            telemetry: [
+              { label: "Green LED Tx", value: "Degraded 18%", status: "bad" },
+              { label: "Effluent Visual", value: "Crystal Clear", status: "ok" },
+              { label: "Air/Degassing", value: "Microbubbles", status: "warn" }
+            ],
+            renderType: "dialysis_bloodleak",
+            phase1: {
+              options: [
+                {
+                  text: "False blood leak trip caused by biofilm/mineral deposits or microbubbles scattering light in the optical cuvette, or degraded green LED emitter.",
+                  correct: true,
+                  rationale: "Correct! Optical blood leak detectors shine green light (~565 nm, strongly absorbed by hemoglobin) across effluent. Scale buildup or degraded LEDs drop photodiode voltage, mimicking blood."
+                },
+                {
+                  text: "Overheated mains power transformer.",
+                  correct: false,
+                  rationale: "Incorrect. Mains transformer heat does not selectively attenuate the effluent optical cuvette."
+                },
+                {
+                  text: "Heparin syringe pump empty alarm.",
+                  correct: false,
+                  rationale: "Incorrect. Heparin pump status does not trigger optical blood leak alarms."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 1,
+              options: [
+                {
+                  text: "Optical Blood Leak Detector — Clean the optical cuvette glass, replace degraded green LED/photodiode assembly, and recalibrate clear-fluid zero baseline.",
+                  correct: true,
+                  rationale: "Correct! Removing biofilm/scale from the optical path and replacing/recalibrating the optical sensor restores proper transmittance sensitivity."
+                },
+                {
+                  text: "Heater Rod — Replace the 1500 W dialysate heating element.",
+                  correct: false,
+                  rationale: "Incorrect. The heater regulates fluid temperature and does not cause optical blood leak trips."
+                },
+                {
+                  text: "Ultrasonic Venous Air Trap — Replace the venous bubble detector.",
+                  correct: false,
+                  rationale: "Incorrect. The venous air trap monitors the blood return line, whereas the blood leak sensor sits in the spent dialysate drain."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.08 Ω",
+              leakageReading: "31 µA",
+              qaReading: "0.35 mL/min Blood Trip",
+              checklist: [
+                { id: "c1", text: "Verify blood leak detector trips at ≤ 0.35 mL/min blood concentration (hematocrit 25%) using optical test standard.", required: true },
+                { id: "c2", text: "Execute hydraulic pressure holding test (TMP / UF integrity) and disinfection cycle.", required: true },
+                { id: "c3", text: "Perform IEC 62353 protective earth (< 0.2 Ω) and leakage current safety tests.", required: true },
+                { id: "c4", text: "Unplug the optical blood leak sensor connector to clear the alarm.", required: false }
+              ],
+              summary: "Cleaned optical cuvette and recalibrated blood leak sensor to IEC 60601-2-16 sensitivity, passed hydraulic pressure test and IEC 62353 electrical safety."
+            }
+          }
+        ]
+      },
+      {
+        code: "05",
+        id: "ultrasound",
+        title: "Ultrasound",
+        subtitle: "Diagnostic Sonography",
+        icon: "fa-wave-square",
+        color: "indigo",
+        subsystems: ["Piezo Crystal Array", "Coaxial Probe & Connector", "Beamformer & Pulser/Rx", "Thermal Cooling & PSU"],
+        scenarios: [
+          {
+            ticketId: "WO-705A",
+            department: "Obstetrics & Gynecology Clinic",
+            errorCode: "IMG_ARTIFACT_DROPOUT",
+            symptom: "Convex C5-2 abdominal transducer exhibits two distinct vertical dark shadow bands extending from the skin line to maximum depth across all B-mode scans.",
+            displayTitle: "B-Mode Tissue Phantom Scan (C5-2 Probe)",
+            telemetry: [
+              { label: "Dead Elements", value: "Elements #42–48", status: "bad" },
+              { label: "Acoustic Lens", value: "Delaminated", status: "warn" },
+              { label: "System Temp", value: "36 °C (Normal)", status: "ok" }
+            ],
+            renderType: "us_dropout",
+            phase1: {
+              options: [
+                {
+                  text: "Localized dead piezoelectric crystal elements or broken micro-coaxial wires in the transducer causing vertical acoustic dropouts.",
+                  correct: true,
+                  rationale: "Correct! Vertical dark bands originating right at the transducer face indicate non-functioning piezo elements or severed coaxial channels."
+                },
+                {
+                  text: "Insufficient ultrasound transmission gel on the patient's abdomen.",
+                  correct: false,
+                  rationale: "Incorrect. Lack of gel causes erratic horizontal/changing shadows as the probe moves, whereas dead elements stay fixed at the exact same scan lines."
+                },
+                {
+                  text: "Corrupted DICOM PACS network IP address.",
+                  correct: false,
+                  rationale: "Incorrect. Network settings affect image export, not live acoustic beam formation."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 0,
+              options: [
+                {
+                  text: "Piezo Crystal Array & Probe — Confirm dead elements with FirstCall/phantom test and replace the damaged C5-2 ultrasound transducer.",
+                  correct: true,
+                  rationale: "Correct! Mechanical shock (dropping the probe) fractures PZT crystal elements or delaminates the matching layer. Transducer replacement is required."
+                },
+                {
+                  text: "Trackball Assembly — Clean dust from the console trackball rollers.",
+                  correct: false,
+                  rationale: "Incorrect. Console UI controls do not cause vertical acoustic dropouts."
+                },
+                {
+                  text: "Cooling Fan Filter — Vacuum the rear chassis air filter.",
+                  correct: false,
+                  rationale: "Incorrect. System temperature is normal (36 °C) and fan dust does not create localized element dropouts."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.09 Ω",
+              leakageReading: "24 µA",
+              qaReading: "Tissue Phantom PASS",
+              checklist: [
+                { id: "c1", text: "Scan a multi-purpose tissue-mimicking phantom to verify uniform B-mode gray scale, dead zone (< 2 mm), and axial/lateral resolution.", required: true },
+                { id: "c2", text: "Inspect acoustic lens integrity and measure transducer patient leakage current (BF/CF limits) per IEC 60601-2-37 & IEC 62353.", required: true },
+                { id: "c3", text: "Verify Protective Earth resistance (< 0.2 Ω) across the ultrasound cart chassis.", required: true },
+                { id: "c4", text: "Autoclave the piezoelectric transducer at 134 °C steam sterilization.", required: false }
+              ],
+              summary: "Replaced damaged C5-2 convex probe, verified dead-zone and resolution on tissue-mimicking phantom, and passed IEC 60601-2-37 / 62353 transducer leakage tests."
+            }
+          },
+          {
+            ticketId: "WO-705B",
+            department: "Vascular Imaging Lab",
+            errorCode: "ERR_HV_PULSER_CH_FAULT",
+            symptom: "System boots normally, but selecting any linear probe yields near-zero B-mode echo brightness even at maximum overall gain and TGC sliders.",
+            displayTitle: "Pulser Excitation & Echo Gain Profile",
+            telemetry: [
+              { label: "Tx HV Rail", value: "0.0 V (Fault)", status: "bad" },
+              { label: "Overall Gain", value: "100 dB (Max)", status: "warn" },
+              { label: "Probe ID", value: "L12-3 Recognized", status: "ok" }
+            ],
+            renderType: "us_pulser",
+            phase1: {
+              options: [
+                {
+                  text: "Loss of high-voltage transmit excitation pulse (±80 V rail) from the Pulser/Beamformer board preventing acoustic wave emission.",
+                  correct: true,
+                  rationale: "Correct! Probe ID is recognized, but the Tx HV rail reads 0.0 V, meaning the piezoelectric elements receive no high-voltage excitation spike."
+                },
+                {
+                  text: "Monitor brightness knob turned down to zero.",
+                  correct: false,
+                  rationale: "Incorrect. UI menus and system boot screens are clearly visible; only the acoustic echo image is dark."
+                },
+                {
+                  text: "Expired thermal printer paper roll.",
+                  correct: false,
+                  rationale: "Incorrect. Printer paper status does not affect transmit high-voltage rails."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 2,
+              options: [
+                {
+                  text: "Beamformer & Pulser/Rx — Replace faulty HV pulser power supply module / beamformer Tx driver board.",
+                  correct: true,
+                  rationale: "Correct! Restoring the programmable high-voltage transmit rail (±80 V) allows the pulser MOSFETs to excite the transducer elements."
+                },
+                {
+                  text: "Footswitch Pedal — Replace the dual-pedal freeze/print footswitch.",
+                  correct: false,
+                  rationale: "Incorrect. The footswitch only triggers freeze/capture commands."
+                },
+                {
+                  text: "Hard Drive — Reformat the patient image archive partition.",
+                  correct: false,
+                  rationale: "Incorrect. Storage formatting does not restore hardware transmit voltage."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.10 Ω",
+              leakageReading: "29 µA",
+              qaReading: "Penetration 14 cm OK",
+              checklist: [
+                { id: "c1", text: "Verify depth of penetration, sensitivity, and caliper distance accuracy (±1.5%) on tissue-mimicking QA phantom.", required: true },
+                { id: "c2", text: "Confirm acoustic output indices (TI / MI) display accurately per IEC 60601-2-37.", required: true },
+                { id: "c3", text: "Complete IEC 62353 protective earth (< 0.2 Ω) and enclosure/patient leakage current checks.", required: true },
+                { id: "c4", text: "Override thermal index (TI) safety limit to 10.0 for higher penetration.", required: false }
+              ],
+              summary: "Replaced HV pulser supply board, validated penetration depth and TI/MI acoustic indices on QA phantom, and passed IEC 62353 electrical safety."
+            }
+          }
+        ]
+      },
+      {
+        code: "06",
+        id: "xray-machine",
+        title: "X-Ray Machine",
+        subtitle: "General Radiography",
+        icon: "fa-radiation",
+        color: "orange",
+        subsystems: ["HF Generator & HV Tank", "X-Ray Tube & Rotor", "Collimator & Bucky Grid", "AEC & Flat-Panel Det."],
+        scenarios: [
+          {
+            ticketId: "WO-706A",
+            department: "Radiology Room 2",
+            errorCode: "ERR_ROTOR_STATOR_FAIL",
+            symptom: "Pressing Prep (Stage 1) produces no audible anode spin-up whir, and pressing Expose (Stage 2) aborts immediately with 'ANODE ROTOR INTERLOCK FAULT'.",
+            displayTitle: "Anode Stator Current & Rotor RPM Monitor",
+            telemetry: [
+              { label: "Target RPM", value: "3,200 RPM", status: "ok" },
+              { label: "Measured RPM", value: "0 RPM", status: "bad" },
+              { label: "Stator Phase B", value: "Open Circuit", status: "bad" }
+            ],
+            renderType: "xray_rotor",
+            phase1: {
+              options: [
+                {
+                  text: "Rotating anode fails to accelerate due to open stator winding/cable or seized tube rotor bearings, triggering exposure interlock to prevent anode melting.",
+                  correct: true,
+                  rationale: "Correct! Firing high-power X-rays onto a stationary anode would instantly melt the tungsten focal track. The rotor interlock safely blocks exposure."
+                },
+                {
+                  text: "Collimator halogen/LED light bulb burned out.",
+                  correct: false,
+                  rationale: "Incorrect. A burned-out collimator lamp does not cause 0 RPM stator phase open faults."
+                },
+                {
+                  text: "Wall Bucky tray not pushed in completely.",
+                  correct: false,
+                  rationale: "Incorrect. A Bucky interlock displays a receptor/grid error rather than an anode stator phase fault."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 1,
+              options: [
+                {
+                  text: "X-Ray Tube & Rotor — Perform LOTO, test stator winding resistance (main/shift phases) & rotor starter capacitor, and replace faulty stator cable/tube insert.",
+                  correct: true,
+                  rationale: "Correct! Measuring stator winding resistance and phase-shift capacitor after Lockout/Tagout isolates an open stator harness or seized rotor bearings."
+                },
+                {
+                  text: "Flat-Panel Detector (FPD) — Recalibrate wireless Wi-Fi detector sync.",
+                  correct: false,
+                  rationale: "Incorrect. The exposure aborts at Stage 1 Prep before any X-ray photons reach the detector."
+                },
+                {
+                  text: "Lead Apron Rack — Reorganize protective aprons in the control booth.",
+                  correct: false,
+                  rationale: "Incorrect. Lead aprons are personal protective equipment, not part of the X-ray tube rotor."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.08 Ω",
+              leakageReading: "42 µA",
+              qaReading: "80 kVp ±1.5% | HVL OK",
+              checklist: [
+                { id: "c1", text: "Verify non-invasive kVp accuracy (±5%), exposure timer accuracy, and mAs linearity using a calibrated X-ray multimeter.", required: true },
+                { id: "c2", text: "Verify light-field to X-ray beam collimator congruence (< 2% of SID) and room door interlock.", required: true },
+                { id: "c3", text: "Complete IEC 60601-2-54 & IEC 62353 protective earth (< 0.2 Ω) and leakage current verification.", required: true },
+                { id: "c4", text: "Stand directly inside the primary X-ray beam without shielding during test exposures.", required: false }
+              ],
+              summary: "Repaired open anode stator phase connection after LOTO, verified 80 kVp accuracy and collimator alignment (< 2% SID), and passed IEC 60601-2-54 / 62353 safety."
+            }
+          },
+          {
+            ticketId: "WO-706B",
+            department: "Trauma Radiography Bay",
+            errorCode: "WARN_COLLIMATOR_ALIGN",
+            symptom: "Radiographers report anatomy positioned inside the illuminated collimator light field is consistently clipped by 4.5 cm on the left border of chest radiographs.",
+            displayTitle: "Collimator Light Field vs. X-Ray Beam Alignment",
+            telemetry: [
+              { label: "SID Distance", value: "100 cm", status: "ok" },
+              { label: "Left Edge Offset", value: "4.5 cm (>2%)", status: "bad" },
+              { label: "Mirror Angle", value: "Shifted 3.2°", status: "bad" }
+            ],
+            renderType: "xray_collimator",
+            phase1: {
+              options: [
+                {
+                  text: "Optical light field to radiation beam misalignment (> 2% of SID) caused by a shifted collimator reflection mirror or displaced light source.",
+                  correct: true,
+                  rationale: "Correct! At 100 cm SID, IEC 60601-2-54 requires light-to-radiation edge misalignment to be within ±2 cm (2% of SID). 4.5 cm causes clinical clipping."
+                },
+                {
+                  text: "X-ray tube vacuum loss causing high-voltage arcing.",
+                  correct: false,
+                  rationale: "Incorrect. Tube arcing causes generator over-current trips, not a geometric 4.5 cm shift between light and X-ray fields."
+                },
+                {
+                  text: "Automatic Exposure Control (AEC) ion chamber saturation.",
+                  correct: false,
+                  rationale: "Incorrect. AEC controls exposure duration/optical density, not geometric beam collimation."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 2,
+              options: [
+                {
+                  text: "Collimator & Bucky Grid — Realign internal 45° collimator reflection mirror & LED lamp assembly and adjust lead shutter cams.",
+                  correct: true,
+                  rationale: "Correct! Re-seating and calibrating the 45° mirror and lamp position aligns the projected light crosshair with the true X-ray focal spot beam."
+                },
+                {
+                  text: "HF Generator & HV Tank — Replace the high-voltage oil-filled transformer.",
+                  correct: false,
+                  rationale: "Incorrect. The HV generator is producing proper kVp/mAs; the misalignment is purely optical/mechanical in the collimator."
+                },
+                {
+                  text: "Hand Exposure Switch — Replace the coiled two-stage exposure cord.",
+                  correct: false,
+                  rationale: "Incorrect. The exposure switch only initiates prep and exposure."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.09 Ω",
+              leakageReading: "38 µA",
+              qaReading: "Align Error: 0.4 cm (<1%)",
+              checklist: [
+                { id: "c1", text: "Expose a collimator alignment test tool (radiopaque coins/markers at 100 cm SID) and confirm discrepancy is < 2% of SID.", required: true },
+                { id: "c2", text: "Verify Positive Beam Limitation (PBL) / automatic collimation sizing and half-value layer (HVL) filtration.", required: true },
+                { id: "c3", text: "Complete IEC 62353 protective earth and leakage current checks before clinical release.", required: true },
+                { id: "c4", text: "Remove the aluminum added filtration to make the light bulb look brighter.", required: false }
+              ],
+              summary: "Realigned collimator 45° mirror assembly, verified < 0.4 cm beam congruence at 100 cm SID (< 2% IEC limit), and passed IEC 62353 electrical safety."
+            }
+          }
+        ]
+      },
+      {
+        code: "07",
+        id: "ct-scan",
+        title: "CT-Scan",
+        subtitle: "Computed Tomography",
+        icon: "fa-circle-notch",
+        color: "sky",
+        subsystems: ["X-Ray Tube & Heat Exch.", "Gantry Slip Rings & Motor", "DAS & Scintillator Det.", "Patient Couch & Console"],
+        scenarios: [
+          {
+            ticketId: "WO-707A",
+            department: "Diagnostic CT Suite 1",
+            errorCode: "QA_RING_ARTIFACT_CH128",
+            symptom: "Axial head and water phantom scans exhibit prominent concentric dark and bright circular ring artifacts centered directly on the gantry isocenter.",
+            displayTitle: "Reconstructed Axial Water Phantom Image",
+            telemetry: [
+              { label: "Water Center", value: "0.5 HU", status: "ok" },
+              { label: "Ring Artifact", value: "Radius 4.2 cm", status: "bad" },
+              { label: "DAS Channel 128", value: "Gain Drift +14%", status: "bad" }
+            ],
+            renderType: "ct_ring",
+            phase1: {
+              options: [
+                {
+                  text: "Defective, miscalibrated, or contaminated single detector element/channel in the rotating Data Acquisition System (DAS).",
+                  correct: true,
+                  rationale: "Correct! In 3rd-generation rotate-rotate CT scanners, a single faulty detector element traces a constant radial circle during back-projection, producing a classic ring artifact."
+                },
+                {
+                  text: "Patient swallowing or breathing motion during the helical scan.",
+                  correct: false,
+                  rationale: "Incorrect. Patient motion causes linear/tangential streak artifacts, whereas concentric rings around isocenter indicate a detector/DAS channel fault."
+                },
+                {
+                  text: "Emergency stop button pressed on the operator console.",
+                  correct: false,
+                  rationale: "Incorrect. Pressing E-Stop immediately cuts gantry rotation and X-ray power."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 2,
+              options: [
+                {
+                  text: "DAS & Scintillator Detectors — Inspect detector window for contrast media debris, replace faulty DAS detector module, and run full air/gain calibration.",
+                  correct: true,
+                  rationale: "Correct! Cleaning contrast splatters or replacing the drifted scintillator/photodiode DAS module followed by air calibration normalizes channel gain and eliminates ring artifacts."
+                },
+                {
+                  text: "Patient Couch & Console — Replace the horizontal table drive belt.",
+                  correct: false,
+                  rationale: "Incorrect. Table drive issues cause helical pitch/z-axis distortion, not concentric axial ring artifacts."
+                },
+                {
+                  text: "Gantry Tilt Hydraulic Cylinder — Bleed air from the gantry tilt lines.",
+                  correct: false,
+                  rationale: "Incorrect. Gantry tilt mechanics do not produce single-channel concentric rings."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.07 Ω",
+              leakageReading: "45 µA",
+              qaReading: "Water: 0.2 HU | Noise OK",
+              checklist: [
+                { id: "c1", text: "Execute X-ray tube warm-up and full air calibration sequence across all kVp/collimation stations.", required: true },
+                { id: "c2", text: "Scan water/ACR CT phantom to verify CT number accuracy (Water = 0 ± 4 HU, Air = -1000 ± 10 HU), uniformity, and absence of ring artifacts.", required: true },
+                { id: "c3", text: "Verify CTDIvol radiation dose accuracy, gantry E-Stop interlocks, and IEC 60601-2-44 / IEC 62353 electrical safety.", required: true },
+                { id: "c4", text: "Bypass the CT room door radiation interlock so staff can enter during helical scanning.", required: false }
+              ],
+              summary: "Replaced drifted DAS detector module, executed tube warm-up & air calibration, confirmed 0.2 HU water phantom uniformity, and passed IEC 60601-2-44 / 62353 compliance."
+            }
+          },
+          {
+            ticketId: "WO-707B",
+            department: "Emergency Trauma CT",
+            errorCode: "ERR_GANTRY_SLIPRING_COMM",
+            symptom: "Gantry initiates rotation but aborts mid-scan with 'ROTATING-TO-STATIONARY OPTICAL/SLIP-RING DATA TIMEOUT' and intermittent power drops.",
+            displayTitle: "Gantry Slip-Ring Bus & Optical Data Link",
+            telemetry: [
+              { label: "Gantry Speed", value: "0.5 s/rot", status: "ok" },
+              { label: "Optical BER", value: "10⁻³ (High Error)", status: "bad" },
+              { label: "Carbon Brushes", value: "Worn < 2 mm", status: "bad" }
+            ],
+            renderType: "ct_slipring",
+            phase1: {
+              options: [
+                {
+                  text: "Worn slip-ring carbon brushes or contaminated optical transceiver ring interrupting power/data transfer across the rotating gantry interface.",
+                  correct: true,
+                  rationale: "Correct! Helical CT scanners rely on slip rings for HV power and optical/RF rings for high-speed DAS data. Worn brushes or dust cause communication timeouts."
+                },
+                {
+                  text: "Laser positioning alignment light out of focus.",
+                  correct: false,
+                  rationale: "Incorrect. Positioning lasers do not carry DAS image data."
+                },
+                {
+                  text: "DICOM printer out of film sheets.",
+                  correct: false,
+                  rationale: "Incorrect. External film printers do not abort real-time gantry rotation."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 1,
+              options: [
+                {
+                  text: "Gantry Slip Rings & Motor — Perform LOTO, clean slip-ring tracks, replace worn carbon brush assemblies, and clean optical data transceiver ring.",
+                  correct: true,
+                  rationale: "Correct! Replacing worn carbon brushes and cleaning carbon dust from the optical link restores uninterrupted power and gigabit DAS telemetry."
+                },
+                {
+                  text: "X-Ray Tube Heat Exchanger — Top up dielectric cooling oil.",
+                  correct: false,
+                  rationale: "Incorrect. Cooling oil levels affect thermal capacity, not slip-ring optical bit-error rates."
+                },
+                {
+                  text: "Operator Keyboard — Replace the console QWERTY keyboard.",
+                  correct: false,
+                  rationale: "Incorrect. Console peripherals do not cause rotating gantry data timeouts."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.08 Ω",
+              leakageReading: "48 µA",
+              qaReading: "Helical Scan 0 Errors",
+              checklist: [
+                { id: "c1", text: "Verify LOTO removal, gantry cover interlocks, and emergency stop (E-Stop) switches before energizing.", required: true },
+                { id: "c2", text: "Perform multi-rotation helical QA phantom scan to verify zero slip-ring communication errors and accurate HU values.", required: true },
+                { id: "c3", text: "Complete IEC 60601-2-44 & IEC 62353 protective earth (< 0.2 Ω) and leakage current verification.", required: true },
+                { id: "c4", text: "Lubricate the electrical slip-ring copper tracks with heavy conductive grease.", required: false }
+              ],
+              summary: "Replaced worn gantry carbon brushes & cleaned optical data ring under LOTO, verified error-free helical phantom scan, and passed IEC 62353 safety protocols."
+            }
+          }
+        ]
+      },
+      {
+        code: "08",
+        id: "mri",
+        title: "MRI",
+        subtitle: "Magnetic Resonance Imaging",
+        icon: "fa-magnet",
+        color: "purple",
+        subsystems: ["Superconducting Magnet/Cryo", "Gradient Coils & Amps", "RF Coils & Tx/Rx Chain", "RF Faraday Shield Cage"],
+        scenarios: [
+          {
+            ticketId: "WO-708A",
+            department: "1.5T MRI Suite",
+            errorCode: "QA_ZIPPER_RF_LEAK",
+            symptom: "T1 and T2 brain scans exhibit a sharp, bright line of alternating dark-and-light pixels running straight across the entire image in the phase-encoding direction.",
+            displayTitle: "Axial Brain MRI Scan (Phase-Encode Axis)",
+            telemetry: [
+              { label: "B0 Field", value: "1.50 T (Locked)", status: "ok" },
+              { label: "RF Noise Floor", value: "+18 dB Spike", status: "bad" },
+              { label: "RF Door Fingerstock", value: "Damaged / Open", status: "bad" }
+            ],
+            renderType: "mri_zipper",
+            phase1: {
+              options: [
+                {
+                  text: "Extraneous Radiofrequency (RF) interference leaking into the magnet room due to a compromised Faraday shield cage (e.g., damaged RF door fingerstock).",
+                  correct: true,
+                  rationale: "Correct! A 'zipper artifact' at a discrete frequency line across the phase-encoding axis is the hallmark of external RF noise entering a breached Faraday cage."
+                },
+                {
+                  text: "Sudden magnet quench boiling off all liquid helium.",
+                  correct: false,
+                  rationale: "Incorrect. B0 field is stable at 1.50 T; a quench would destroy the magnetic field entirely."
+                },
+                {
+                  text: "Patient cardiac pulsatile blood flow motion.",
+                  correct: false,
+                  rationale: "Incorrect. Physiological flow creates repetitive ghosting along anatomy, not a razor-sharp single-frequency zipper line."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 3,
+              options: [
+                {
+                  text: "RF Faraday Shield Cage — Inspect RF door copper beryllium fingerstock seals, clean contact surfaces, replace damaged RF gaskets, and check waveguide filters.",
+                  correct: true,
+                  rationale: "Correct! Replacing crushed beryllium-copper door fingerstock restores > 100 dB RF attenuation and eliminates external RF zipper artifacts."
+                },
+                {
+                  text: "Cryocooler Cold Head — Replace the helium compressor adsorber.",
+                  correct: false,
+                  rationale: "Incorrect. The cryocooler maintains liquid helium temperature and does not shield external RF interference."
+                },
+                {
+                  text: "Patient Table Cushion — Replace the foam mattress pad.",
+                  correct: false,
+                  rationale: "Incorrect. Mattress padding does not affect RF Faraday shielding."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.08 Ω",
+              leakageReading: "39 µA",
+              qaReading: "ACR SNR & RF Floor PASS",
+              checklist: [
+                { id: "c1", text: "Enforce strict MRI Zone IV ferromagnetic screening (non-magnetic tools only) prior to entering magnet room.", required: true },
+                { id: "c2", text: "Run RF noise spectrum sweep & ACR MRI phantom scan to confirm clean RF noise floor, SNR, and geometric accuracy.", required: true },
+                { id: "c3", text: "Verify SAR limits, oxygen monitor, quench vent integrity, and IEC 60601-2-33 / IEC 62353 electrical safety on operator/equipment consoles.", required: true },
+                { id: "c4", text: "Bring a standard steel toolbox and iron multimeter right next to the 1.5T magnet bore.", required: false }
+              ],
+              summary: "Repaired damaged RF room door fingerstock seals using MR-safe tools, verified clean RF noise floor & ACR phantom SNR, and passed IEC 60601-2-33 / 62353 compliance."
+            }
+          },
+          {
+            ticketId: "WO-708B",
+            department: "3.0T Neuro MRI",
+            errorCode: "ALM_HELIUM_PRESS_HIGH",
+            symptom: "Magnet supervisor console reports rising cryogen vessel pressure (5.2 psi) and declining liquid helium level (74%), with no rhythmic chirping sound from the magnet cold head.",
+            displayTitle: "Cryogen Vessel Pressure & Cold Head Status",
+            telemetry: [
+              { label: "Helium Level", value: "74.2% (Dropping)", status: "warn" },
+              { label: "Vessel Pressure", value: "5.2 psi (High)", status: "bad" },
+              { label: "Cold Head", value: "0 SPM (Stopped)", status: "bad" }
+            ],
+            renderType: "mri_cryo",
+            phase1: {
+              options: [
+                {
+                  text: "Cryocooler cold head or helium compressor failure halting recondensation, causing liquid helium boil-off and vessel pressure rise.",
+                  correct: true,
+                  rationale: "Correct! Modern zero-boil-off MRI magnets rely on a 4K Gifford-McMahon cold head (~60 strokes/min) to recondense helium gas. When it stops, pressure rises."
+                },
+                {
+                  text: "Defective head receive coil preamplifier.",
+                  correct: false,
+                  rationale: "Incorrect. Receive coils only detect MR signals and have nothing to do with cryogenic helium pressure."
+                },
+                {
+                  text: "Burned-out bore comfort fan.",
+                  correct: false,
+                  rationale: "Incorrect. Patient bore ventilation fans do not cool the 4.2 K superconducting cryostat."
+                }
+              ]
+            },
+            phase2: {
+              faultyNodeIndex: 0,
+              options: [
+                {
+                  text: "Superconducting Magnet & Cryo — Check chilled water flow to helium compressor, reset/service compressor & cold head motor drive to restore 4K recondensation.",
+                  correct: true,
+                  rationale: "Correct! Restoring chilled water cooling and helium compressor operation restarts the cold head strokes, recondensing helium vapor and stabilizing vessel pressure."
+                },
+                {
+                  text: "Gradient Amplifiers — Replace X-axis gradient IGBT module.",
+                  correct: false,
+                  rationale: "Incorrect. Gradient amplifiers drive spatial encoding coils during scans, not continuous cryogenic cooling."
+                },
+                {
+                  text: "RF Body Coil — Tune the 128 MHz quadrature hybrid coupler.",
+                  correct: false,
+                  rationale: "Incorrect. RF coil tuning does not lower cryostat helium pressure."
+                }
+              ]
+            },
+            phase3: {
+              peReading: "0.09 Ω",
+              leakageReading: "41 µA",
+              qaReading: "Cryo 3.8 psi | Cold Head OK",
+              checklist: [
+                { id: "c1", text: "Confirm cold head rhythmic cycle (~60 strokes/min) and verify cryostat pressure trends downward toward nominal (~3.8 psi).", required: true },
+                { id: "c2", text: "Verify room oxygen depletion sensor alarm, quench pipe exhaust path, and MR-safe Zone IV access controls.", required: true },
+                { id: "c3", text: "Run daily QA phantom check and confirm IEC 60601-2-33 / IEC 62353 safety compliance.", required: true },
+                { id: "c4", text: "Seal shut the emergency quench vent pipe to prevent any helium gas from escaping outside.", required: false }
+              ],
+              summary: "Restored chilled water & helium compressor operation, verified cold head strokes and cryostat pressure stabilization, and confirmed IEC 60601-2-33 / 62353 safety."
+            }
+          }
+        ]
+      }
+    ];
+
+    // APPLICATION STATE
+    let state = {
+      studentName: "Guest Student",
+      studentId: "BERZ4843-01",
+      currentStationIdx: 0,
+      currentScenarioIdx: 0,
+      currentPhase: 1,
+      completedStations: {}, // e.g., { "ecg-eeg-emg": { score: 100, scenarioId: "WO-701A" } }
+      stationAttemptPenalty: 0,
+      animationFrameId: null,
+      animTick: 0
+    };
+
+    // INITIALIZATION
+    window.onload = function () {
+      loadSavedState();
+      renderHubGrid();
+      updateHeaderTelemetry();
+      window.addEventListener("resize", handleCanvasResize);
+    };
+
+    function loadSavedState() {
+      try {
+        const saved = localStorage.getItem("berz4843_ch7_state");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.studentName = parsed.studentName || "Guest Student";
+          state.studentId = parsed.studentId || "BERZ4843-01";
+          state.completedStations = parsed.completedStations || {};
+        }
+      } catch (e) {
+        console.warn("Storage unavailable, starting fresh session.");
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem("berz4843_ch7_state", JSON.stringify({
+          studentName: state.studentName,
+          studentId: state.studentId,
+          completedStations: state.completedStations
+        }));
+      } catch (e) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    // TOAST NOTIFICATION HELPER (NO alert())
+    let toastTimer = null;
+    function showToast(msg, type = "info") {
+      const box = document.getElementById("toast-box");
+      const icon = document.getElementById("toast-icon");
+      const text = document.getElementById("toast-message");
+
+      text.textContent = msg;
+      box.classList.remove("hidden", "border-cyan-500/50", "border-emerald-500/50", "border-rose-500/50");
+      icon.className = "text-lg fa-solid ";
+
+      if (type === "success") {
+        box.classList.add("border-emerald-500/50");
+        icon.classList.add("fa-circle-check", "text-emerald-400");
+      } else if (type === "error") {
+        box.classList.add("border-rose-500/50");
+        icon.classList.add("fa-triangle-exclamation", "text-rose-400");
+      } else {
+        box.classList.add("border-cyan-500/50");
+        icon.classList.add("fa-circle-info", "text-cyan-400");
+      }
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add("hidden");
+      }, 3600);
+    }
+
+    // HEADER & PROGRESS UPDATER
+    function updateHeaderTelemetry() {
+      document.getElementById("header-student-name").textContent = state.studentName;
+      const completedKeys = Object.keys(state.completedStations);
+      const count = completedKeys.length;
+      const totalScore = completedKeys.reduce((acc, k) => acc + (state.completedStations[k].score || 0), 0);
+
+      document.getElementById("header-score").textContent = totalScore;
+      document.getElementById("header-completed-count").textContent = count;
+      document.getElementById("global-progress-bar").style.width = `${(count / STATIONS_DATA.length) * 100}%`;
+
+      // Update launch button label
+      const nextIdx = STATIONS_DATA.findIndex(s => !state.completedStations[s.id]);
+      const launchBtn = document.getElementById("btn-launch-next");
+      if (nextIdx === -1) {
+        launchBtn.innerHTML = `<i class="fa-solid fa-award"></i> All 8 Stations Cleared — View Report`;
+      } else {
+        launchBtn.innerHTML = `<i class="fa-solid fa-play"></i> Launch Station ${STATIONS_DATA[nextIdx].code}: ${STATIONS_DATA[nextIdx].title}`;
+      }
+    }
+
+    // RENDER 8-STATION EQUIPMENT HUB
+    function renderHubGrid() {
+      const grid = document.getElementById("stations-grid");
+      grid.innerHTML = "";
+
+      STATIONS_DATA.forEach((station, idx) => {
+        const record = state.completedStations[station.id];
+        const isDone = Boolean(record);
+
+        const card = document.createElement("div");
+        card.className = `station-card cursor-pointer rounded-2xl p-5 border flex flex-col justify-between ${
+          isDone
+            ? "bg-emerald-950/25 border-emerald-500/40"
+            : "bg-slate-900/90 border-slate-800"
+        }`;
+        card.onclick = () => openStation(idx);
+
+        card.innerHTML = `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-mono-tech text-xs font-extrabold px-2.5 py-1 rounded-lg ${
+                isDone
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                  : "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+              }">
+                STATION ${station.code}
+              </span>
+              ${
+                isDone
+                  ? `<span class="flex items-center gap-1 text-xs font-bold text-emerald-400"><i class="fa-solid fa-circle-check"></i> ${record.score} pts</span>`
+                  : `<span class="text-[11px] font-medium text-amber-400 flex items-center gap-1"><i class="fa-solid fa-wrench"></i> Pending</span>`
+              }
+            </div>
+
+            <div class="flex items-center gap-3 pt-1">
+              <div class="w-11 h-11 rounded-xl flex items-center justify-center text-lg shrink-0 ${
+                isDone
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-slate-800 text-cyan-400 border border-slate-700"
+              }">
+                <i class="fa-solid ${station.icon}"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-white text-base leading-snug">${station.title}</h4>
+                <p class="text-xs text-slate-400">${station.subtitle}</p>
+              </div>
+            </div>
+
+            <div class="pt-1 flex flex-wrap gap-1">
+              ${station.subsystems.slice(0, 3).map(sub => `
+                <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700/70">${sub}</span>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="pt-4 mt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-semibold">
+            <span class="${isDone ? "text-emerald-300" : "text-cyan-400"}">
+              ${isDone ? "Replay / Switch Case" : "Start Troubleshooting"}
+            </span>
+            <i class="fa-solid fa-arrow-right ${isDone ? "text-emerald-400" : "text-cyan-400"}"></i>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+    }
+
+    function startNextIncompleteStation() {
+      const nextIdx = STATIONS_DATA.findIndex(s => !state.completedStations[s.id]);
+      if (nextIdx === -1) {
+        openCertificateModal();
+      } else {
+        openStation(nextIdx);
+      }
+    }
+
+    function returnToHub() {
+      stopDiagnosticAnimation();
+      document.getElementById("workbench-view").classList.add("hidden");
+      document.getElementById("hub-view").classList.remove("hidden");
+      renderHubGrid();
+      updateHeaderTelemetry();
+    }
+
+    // OPEN WORKBENCH FOR A SPECIFIC STATION
+    function openStation(stationIdx, forcedScenarioIdx = null) {
+      state.currentStationIdx = stationIdx;
+      // Pick random scenario A or B unless explicitly switched
+      state.currentScenarioIdx = forcedScenarioIdx !== null
+        ? forcedScenarioIdx
+        : Math.floor(Math.random() * STATIONS_DATA[stationIdx].scenarios.length);
+      state.currentPhase = 1;
+      state.stationAttemptPenalty = 0;
+
+      document.getElementById("hub-view").classList.add("hidden");
+      document.getElementById("workbench-view").classList.remove("hidden");
+
+      renderWorkbench();
+    }
+
+    function switchScenario(scenIdx) {
+      if (state.currentScenarioIdx === scenIdx) return;
+      openStation(state.currentStationIdx, scenIdx);
+      showToast(`Switched to Fault Case ${scenIdx === 0 ? "A" : "B"}`, "info");
+    }
+
+    function goToNextStation() {
+      const nextIdx = (state.currentStationIdx + 1) % STATIONS_DATA.length;
+      openStation(nextIdx);
+    }
+
+    // RENDER ACTIVE TROUBLESHOOTING WORKBENCH
+    function renderWorkbench() {
+      const station = STATIONS_DATA[state.currentStationIdx];
+      const scenario = station.scenarios[state.currentScenarioIdx];
+
+      // Header metadata
+      document.getElementById("wb-station-code").textContent = `STATION ${station.code}`;
+      document.getElementById("wb-station-title").textContent = `${station.title} — ${station.subtitle}`;
+
+      // Case toggle buttons
+      const btnA = document.getElementById("btn-case-0");
+      const btnB = document.getElementById("btn-case-1");
+      btnA.className = `px-3 py-1 rounded-lg text-xs font-semibold border transition ${
+        state.currentScenarioIdx === 0
+          ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
+          : "bg-slate-800 border-slate-700 text-slate-400 hover:text-white"
+      }`;
+      btnB.className = `px-3 py-1 rounded-lg text-xs font-semibold border transition ${
+        state.currentScenarioIdx === 1
+          ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
+          : "bg-slate-800 border-slate-700 text-slate-400 hover:text-white"
+      }`;
+
+      // Ticket details
+      document.getElementById("wb-ticket-id").textContent = scenario.ticketId;
+      document.getElementById("wb-department").textContent = scenario.department;
+      document.getElementById("wb-error-code").textContent = scenario.errorCode;
+      document.getElementById("wb-symptom-text").textContent = scenario.symptom;
+      document.getElementById("wb-display-title").textContent = scenario.displayTitle;
+
+      const badge = document.getElementById("wb-display-badge");
+      badge.textContent = "FAULT ACTIVE";
+      badge.className = "px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40 alarm-blink";
+
+      // Telemetry Grid
+      const telGrid = document.getElementById("wb-telemetry-grid");
+      telGrid.innerHTML = scenario.telemetry.map(t => {
+        const colorClass = t.status === "bad" ? "text-rose-400" : t.status === "warn" ? "text-amber-300" : "text-emerald-400";
+        return `
+          <div class="bg-slate-900 border border-slate-800 p-2 rounded-lg text-center">
+            <span class="text-[10px] text-slate-400 block truncate">${t.label}</span>
+            <span class="font-mono-tech text-xs font-bold ${colorClass}">${t.value}</span>
+          </div>
+        `;
+      }).join("");
+
+      // Reset Phase Containers
+      setActivePhaseUI(1);
+      renderPhase1Options(scenario);
+      renderPhase2Options(station, scenario);
+      renderPhase3Checklist(scenario);
+
+      // Start live canvas rendering
+      handleCanvasResize();
+      startDiagnosticAnimation(scenario.renderType, false);
+    }
+
+    function setActivePhaseUI(phaseNum) {
+      state.currentPhase = phaseNum;
+      ["phase-1-container", "phase-2-container", "phase-3-container", "phase-4-complete"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+
+      if (phaseNum === 1) document.getElementById("phase-1-container").classList.remove("hidden");
+      if (phaseNum === 2) document.getElementById("phase-2-container").classList.remove("hidden");
+      if (phaseNum === 3) document.getElementById("phase-3-container").classList.remove("hidden");
+      if (phaseNum === 4) document.getElementById("phase-4-complete").classList.remove("hidden");
+
+      // Update Stepper Pills
+      [1, 2, 3].forEach(step => {
+        const pill = document.getElementById(`step-pill-${step}`);
+        const circle = pill.querySelector("div");
+        if (step < phaseNum) {
+          pill.className = "p-3 rounded-xl border bg-emerald-950/30 border-emerald-500/50 flex items-center gap-3";
+          circle.className = "w-7 h-7 rounded-full bg-emerald-500 text-slate-950 font-bold text-xs flex items-center justify-center shrink-0";
+          circle.innerHTML = `<i class="fa-solid fa-check"></i>`;
+        } else if (step === phaseNum) {
+          pill.className = "p-3 rounded-xl border bg-slate-900 border-cyan-500/70 flex items-center gap-3 shadow-md shadow-cyan-500/10";
+          circle.className = "w-7 h-7 rounded-full bg-cyan-500 text-slate-950 font-bold text-xs flex items-center justify-center shrink-0";
+          circle.textContent = step;
+        } else {
+          pill.className = "p-3 rounded-xl border bg-slate-900/40 border-slate-800 flex items-center gap-3 opacity-60";
+          circle.className = "w-7 h-7 rounded-full bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0";
+          circle.textContent = step;
+        }
+      });
+    }
+
+    // SHUFFLE HELPER FOR MULTIPLE CHOICE OPTIONS
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // PHASE 1 RENDER & EVALUATION
+    function renderPhase1Options(scenario) {
+      const container = document.getElementById("phase-1-options");
+      const fb = document.getElementById("phase-1-feedback");
+      fb.classList.add("hidden");
+      container.innerHTML = "";
+
+      const shuffled = shuffleArray(scenario.phase1.options);
+      shuffled.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.className = "w-full text-left p-3.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400 text-sm text-slate-200 transition flex items-start gap-3";
+        btn.innerHTML = `
+          <span class="w-6 h-6 rounded-lg bg-slate-700 text-cyan-300 font-mono-tech text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${String.fromCharCode(65 + i)}</span>
+          <span>${opt.text}</span>
+        `;
+        btn.onclick = () => {
+          fb.classList.remove("hidden", "bg-emerald-950/60", "border-emerald-500/50", "text-emerald-200", "bg-rose-950/60", "border-rose-500/50", "text-rose-200");
+          if (opt.correct) {
+            fb.classList.add("bg-emerald-950/60", "border-emerald-500/50", "text-emerald-200");
+            fb.innerHTML = `
+              <div class="font-bold text-emerald-400 mb-1"><i class="fa-solid fa-circle-check mr-1"></i> Correlation Verified</div>
+              <p class="mb-3">${opt.rationale}</p>
+              <button onclick="setActivePhaseUI(2)" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition">
+                Proceed to Phase 2: Subsystem Isolation <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            `;
+            // Disable buttons
+            Array.from(container.children).forEach(b => b.disabled = true);
+          } else {
+            state.stationAttemptPenalty += 10;
+            fb.classList.add("bg-rose-950/60", "border-rose-500/50", "text-rose-200");
+            fb.innerHTML = `<div class="font-bold text-rose-400 mb-1"><i class="fa-solid fa-circle-xmark mr-1"></i> Re-evaluate Telemetry</div><p>${opt.rationale}</p>`;
+          }
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    // PHASE 2 RENDER & EVALUATION
+    function renderPhase2Options(station, scenario) {
+      const diag = document.getElementById("subsystem-diagram");
+      diag.innerHTML = station.subsystems.map((sub, idx) => `
+        <div id="sub-node-${idx}" class="p-2.5 rounded-lg border border-slate-700 bg-slate-900 text-center">
+          <span class="text-[10px] font-mono-tech text-slate-400 block">MOD 0${idx + 1}</span>
+          <span class="text-xs font-semibold text-slate-200 leading-tight block mt-0.5">${sub}</span>
+        </div>
+      `).join("");
+
+      const container = document.getElementById("phase-2-options");
+      const fb = document.getElementById("phase-2-feedback");
+      fb.classList.add("hidden");
+      container.innerHTML = "";
+
+      const shuffled = shuffleArray(scenario.phase2.options);
+      shuffled.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.className = "subsystem-node w-full text-left p-3.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-slate-200 flex items-start gap-3";
+        btn.innerHTML = `
+          <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-300 font-mono-tech text-xs font-bold flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+          <span>${opt.text}</span>
+        `;
+        btn.onclick = () => {
+          fb.classList.remove("hidden", "bg-emerald-950/60", "border-emerald-500/50", "text-emerald-200", "bg-rose-950/60", "border-rose-500/50", "text-rose-200");
+          if (opt.correct) {
+            // Highlight faulty subsystem node on block diagram
+            const targetNode = document.getElementById(`sub-node-${scenario.phase2.faultyNodeIndex}`);
+            if (targetNode) {
+              targetNode.className = "p-2.5 rounded-lg border-2 border-emerald-400 bg-emerald-950/50 text-center shadow-md shadow-emerald-500/20";
+            }
+
+            // Switch live canvas to repaired healthy signal!
+            startDiagnosticAnimation(scenario.renderType, true);
+            const badge = document.getElementById("wb-display-badge");
+            badge.textContent = "REPAIRED — VERIFY IEC";
+            badge.className = "px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+
+            fb.classList.add("bg-emerald-950/60", "border-emerald-500/50", "text-emerald-200");
+            fb.innerHTML = `
+              <div class="font-bold text-emerald-400 mb-1"><i class="fa-solid fa-circle-check mr-1"></i> Subsystem Repaired! Live Signal Restored</div>
+              <p class="mb-3">${opt.rationale}</p>
+              <button onclick="setActivePhaseUI(3)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                Proceed to Phase 3: IEC 60601 &amp; 62353 Verification <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            `;
+            Array.from(container.children).forEach(b => b.disabled = true);
+          } else {
+            state.stationAttemptPenalty += 10;
+            fb.classList.add("bg-rose-950/60", "border-rose-500/50", "text-rose-200");
+            fb.innerHTML = `<div class="font-bold text-rose-400 mb-1"><i class="fa-solid fa-circle-xmark mr-1"></i> Incorrect Subsystem / Repair</div><p>${opt.rationale}</p>`;
+          }
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    // PHASE 3 IEC 60601 & IEC 62353 CHECKLIST RENDER & EVALUATION
+    function renderPhase3Checklist(scenario) {
+      const list = document.getElementById("phase-3-checklist");
+      const fb = document.getElementById("phase-3-feedback");
+      fb.classList.add("hidden");
+
+      document.getElementById("iec-pe-val").textContent = "--- Ω";
+      document.getElementById("iec-pe-val").className = "text-xs sm:text-sm font-bold text-slate-500";
+      document.getElementById("iec-leak-val").textContent = "--- µA";
+      document.getElementById("iec-leak-val").className = "text-xs sm:text-sm font-bold text-slate-500";
+      document.getElementById("iec-qa-val").textContent = "PENDING";
+      document.getElementById("iec-qa-val").className = "text-xs sm:text-sm font-bold text-slate-500";
+
+      const shuffled = shuffleArray(scenario.phase3.checklist);
+      list.innerHTML = shuffled.map(item => `
+        <label class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 cursor-pointer transition">
+          <input type="checkbox" data-required="${item.required}" class="iec-check-item mt-1 w-4 h-4 accent-emerald-500 rounded cursor-pointer" />
+          <span class="text-xs sm:text-sm text-slate-200 leading-relaxed">${item.text}</span>
+        </label>
+      `).join("");
+    }
+
+    function evaluatePhase3() {
+      const station = STATIONS_DATA[state.currentStationIdx];
+      const scenario = station.scenarios[state.currentScenarioIdx];
+      const checkboxes = Array.from(document.querySelectorAll(".iec-check-item"));
+      const fb = document.getElementById("phase-3-feedback");
+
+      let allRequiredChecked = true;
+      let unsafeChecked = false;
+
+      checkboxes.forEach(cb => {
+        const req = cb.getAttribute("data-required") === "true";
+        if (req && !cb.checked) allRequiredChecked = false;
+        if (!req && cb.checked) unsafeChecked = true;
+      });
+
+      fb.classList.remove("hidden", "bg-rose-950/60", "border-rose-500/50", "text-rose-200", "bg-emerald-950/60", "border-emerald-500/50", "text-emerald-200");
+
+      if (unsafeChecked) {
+        state.stationAttemptPenalty += 15;
+        fb.classList.add("bg-rose-950/60", "border-rose-500/50", "text-rose-200");
+        fb.innerHTML = `
+          <div class="font-bold text-rose-400 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Critical Safety Violation!</div>
+          <p>You selected an unsafe or non-compliant procedure that violates IEC 60601 / IEC 62353 standards. Uncheck the hazardous action and review all mandatory electrical safety and functional QA steps.</p>
+        `;
+        return;
+      }
+
+      if (!allRequiredChecked) {
+        fb.classList.add("bg-rose-950/60", "border-rose-500/50", "text-rose-200");
+        fb.innerHTML = `
+          <div class="font-bold text-rose-400 mb-1"><i class="fa-solid fa-clipboard-question mr-1"></i> Incomplete Verification Protocol</div>
+          <p>All mandatory IEC 60601 / IEC 62353 electrical safety measurements and functional QA tests must be completed prior to returning the device to clinical service.</p>
+        `;
+        return;
+      }
+
+      // SUCCESS! Populate analyzer readings & award station points
+      document.getElementById("iec-pe-val").textContent = scenario.phase3.peReading;
+      document.getElementById("iec-pe-val").className = "text-xs sm:text-sm font-bold text-emerald-400";
+      document.getElementById("iec-leak-val").textContent = scenario.phase3.leakageReading;
+      document.getElementById("iec-leak-val").className = "text-xs sm:text-sm font-bold text-emerald-400";
+      document.getElementById("iec-qa-val").textContent = scenario.phase3.qaReading;
+      document.getElementById("iec-qa-val").className = "text-xs sm:text-sm font-bold text-emerald-400";
+
+      const badge = document.getElementById("wb-display-badge");
+      badge.textContent = "IEC CERTIFIED — READY";
+      badge.className = "px-2 py-0.5 rounded text-[10px] font-mono-tech font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+
+      const earnedScore = Math.max(60, 100 - state.stationAttemptPenalty);
+      const existing = state.completedStations[station.id];
+      if (!existing || earnedScore > existing.score) {
+        state.completedStations[station.id] = {
+          score: earnedScore,
+          ticketId: scenario.ticketId
+        };
+      }
+      persistState();
+      updateHeaderTelemetry();
+
+      // Transition to Phase 4 Complete Banner
+      document.getElementById("complete-station-heading").textContent = `Station ${station.code} (${station.title}) — +${earnedScore} pts`;
+      document.getElementById("complete-summary-text").textContent = scenario.phase3.summary;
+      setActivePhaseUI(4);
+      showToast(`Station ${station.code} cleared & returned to clinical service!`, "success");
+    }
+
+    // STUDENT MODAL HANDLERS
+    function openStudentModal() {
+      document.getElementById("input-student-name").value = state.studentName === "Guest Student" ? "" : state.studentName;
+      document.getElementById("input-student-id").value = state.studentId === "BERZ4843-01" ? "" : state.studentId;
+      document.getElementById("student-modal").classList.remove("hidden");
+    }
+
+    function closeStudentModal() {
+      document.getElementById("student-modal").classList.add("hidden");
+    }
+
+    function saveStudentInfo() {
+      const nameVal = document.getElementById("input-student-name").value.trim();
+      const idVal = document.getElementById("input-student-id").value.trim();
+      if (nameVal) state.studentName = nameVal;
+      if (idVal) state.studentId = idVal;
+      persistState();
+      updateHeaderTelemetry();
+      closeStudentModal();
+      showToast("Student details updated for Lab Sign-Off Report.", "success");
+    }
+
+    // CERTIFICATE / SIGN-OFF REPORT MODAL HANDLERS
+    function openCertificateModal() {
+      const completedKeys = Object.keys(state.completedStations);
+      const totalScore = completedKeys.reduce((acc, k) => acc + (state.completedStations[k].score || 0), 0);
+
+      document.getElementById("cert-name").textContent = state.studentName;
+      document.getElementById("cert-id").textContent = state.studentId;
+      document.getElementById("cert-stations").textContent = `${completedKeys.length} / 8`;
+      document.getElementById("cert-score").textContent = `${totalScore} / 800`;
+      document.getElementById("cert-timestamp").textContent = `Generated: ${new Date().toLocaleString()}`;
+
+      const list = document.getElementById("cert-station-list");
+      list.innerHTML = STATIONS_DATA.map(st => {
+        const rec = state.completedStations[st.id];
+        return `
+          <div class="p-2.5 rounded-lg border flex items-center justify-between ${
+            rec ? "bg-emerald-950/30 border-emerald-500/40" : "bg-slate-800/50 border-slate-700"
+          }">
+            <div>
+              <span class="font-mono-tech font-bold text-slate-300">${st.code}.</span>
+              <span class="font-semibold text-white">${st.title}</span>
+              ${rec ? `<span class="text-[10px] text-slate-400 block">Case ${rec.ticketId} • IEC 60601/62353 Verified</span>` : `<span class="text-[10px] text-slate-500 block">Not yet completed</span>`}
+            </div>
+            <span class="font-mono-tech font-bold ${rec ? "text-emerald-400" : "text-slate-500"}">
+              ${rec ? `${rec.score} pts` : "PENDING"}
+            </span>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("certificate-modal").classList.remove("hidden");
+    }
+
+    function closeCertificateModal() {
+      document.getElementById("certificate-modal").classList.add("hidden");
+    }
+
+    function resetAllProgress() {
+      state.completedStations = {};
+      persistState();
+      renderHubGrid();
+      updateHeaderTelemetry();
+      showToast("Lab progress has been reset.", "info");
+    }
+
+    /**
+     * INTERACTIVE DIAGNOSTIC VISUALIZATION ENGINE (HTML5 CANVAS)
+     * Renders realistic clinical waveforms, sensor trends, and imaging artifacts
+     * for all 8 biomedical modalities (both FAULTY and REPAIRED states).
+     */
+    let currentRenderType = "ecg_50hz";
+    let currentIsRepaired = false;
+
+    function handleCanvasResize() {
+      const canvas = document.getElementById("diagnostic-canvas");
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+      }
+    }
+
+    function stopDiagnosticAnimation() {
+      if (state.animationFrameId) {
+        cancelAnimationFrame(state.animationFrameId);
+        state.animationFrameId = null;
+      }
+    }
+
+    function startDiagnosticAnimation(renderType, isRepaired) {
+      stopDiagnosticAnimation();
+      currentRenderType = renderType;
+      currentIsRepaired = isRepaired;
+      handleCanvasResize();
+
+      function loop() {
+        state.animTick += 1;
+        drawDiagnosticFrame(currentRenderType, currentIsRepaired, state.animTick);
+        state.animationFrameId = requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    function drawDiagnosticFrame(type, repaired, tick) {
+      const canvas = document.getElementById("diagnostic-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w === 0 || h === 0) return;
+
+      // Clear & draw clinical oscilloscope grid
+      ctx.fillStyle = "#060d1a";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.12)";
+      ctx.lineWidth = 1;
+      const step = 22;
+      for (let x = 0; x < w; x += step) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 0; y < h; y += step) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      const mainColor = repaired ? "#10b981" : "#38bdf8";
+      const faultColor = "#f43f5e";
+
+      if (type === "ecg_50hz" || type === "eeg_drift") {
+        // Physiological Waveform Canvas
+        ctx.strokeStyle = repaired ? "#10b981" : "#22d3ee";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const t = (x + tick * 2.5) * 0.04;
+          let y = h * 0.5;
+
+          if (type === "ecg_50hz") {
+            // Synthetic P-QRS-T complex
+            const phase = (t % (Math.PI * 2));
+            let ecg = 0;
+            if (phase > 0.5 && phase < 1.0) ecg = -8 * Math.sin((phase - 0.5) * Math.PI * 2);
+            else if (phase >= 1.4 && phase < 1.55) ecg = 10;
+            else if (phase >= 1.55 && phase < 1.75) ecg = -55 * Math.sin((phase - 1.55) * Math.PI / 0.2);
+            else if (phase >= 1.75 && phase < 1.9) ecg = 14;
+            else if (phase >= 2.4 && phase < 3.2) ecg = -14 * Math.sin((phase - 2.4) * Math.PI / 0.8);
+            y += ecg;
+            if (!repaired) {
+              // Superimpose thick 50 Hz mains interference
+              y += Math.sin(x * 0.95 + tick * 0.8) * 18;
+            }
+          } else {
+            // EEG alpha/beta + baseline drift
+            const eeg = Math.sin(t * 3.1) * 8 + Math.cos(t * 7.3) * 4;
+            const drift = repaired ? 0 : Math.sin(t * 0.25) * 42;
+            y += eeg + drift;
+          }
+
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else if (type === "infusion_occlusion" || type === "infusion_air") {
+        // Infusion Pressure / Ultrasonic Signal Trend
+        ctx.strokeStyle = repaired ? "#10b981" : faultColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const progress = x / w;
+          let y = h * 0.72;
+          if (type === "infusion_occlusion") {
+            if (!repaired) {
+              // Steep ramp past occlusion threshold
+              y = h * 0.85 - Math.min(h * 0.7, progress * h * 0.9 + Math.sin(x * 0.2 + tick * 0.2) * 4);
+            } else {
+              // Normal low venous backpressure (~45 mmHg)
+              y = h * 0.75 + Math.sin(x * 0.1 + tick * 0.15) * 3;
+            }
+          } else {
+            // Ultrasonic Rx voltage
+            if (!repaired) {
+              y = h * 0.78 + Math.sin(x * 0.3 + tick * 0.4) * 5;
+            } else {
+              y = h * 0.28 + Math.sin(x * 0.1 + tick * 0.15) * 2;
+            }
+          }
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Threshold dashed line
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.42);
+        ctx.lineTo(w, h * 0.42);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#f59e0b";
+        ctx.font = "11px JetBrains Mono";
+        ctx.fillText(type === "infusion_occlusion" ? "OCCLUSION LIMIT (450 mmHg)" : "FLUID COUPLING THRESHOLD", 12, h * 0.38);
+      } else if (type === "defib_charge" || type === "defib_sync") {
+        // Defibrillator Capacitor Charge / Biphasic Sync Pulse
+        ctx.strokeStyle = repaired ? "#10b981" : "#f59e0b";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        if (type === "defib_charge") {
+          for (let x = 0; x < w; x++) {
+            const normX = x / w;
+            const maxFactor = repaired ? 0.82 : 0.45;
+            const tau = repaired ? 4.5 : 2.2;
+            const v = maxFactor * (1 - Math.exp(-normX * tau));
+            const y = h * 0.88 - v * h * 0.85;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.beginPath(); ctx.moveTo(0, h * 0.18); ctx.lineTo(w, h * 0.18); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "11px JetBrains Mono";
+          ctx.fillText("TARGET: 1850 V (200 J)", 12, h * 0.14);
+        } else {
+          // Biphasic Truncated Exponential Pulse on R-wave
+          for (let x = 0; x < w; x++) {
+            const p = x / w;
+            let y = h * 0.5;
+            if (p > 0.25 && p < 0.30) y = h * 0.22; // R-wave marker
+            if (repaired && p >= 0.33 && p < 0.48) y = h * 0.18 + (p - 0.33) * 140; // Positive phase
+            if (repaired && p >= 0.49 && p < 0.62) y = h * 0.78 - (p - 0.49) * 120; // Negative phase
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = repaired ? "#10b981" : faultColor;
+          ctx.font = "11px JetBrains Mono";
+          ctx.fillText(repaired ? "BIPHASIC SYNC PULSE DELIVERED (24 ms)" : "NO OUTPUT PULSE AFTER R-WAVE", 12, 22);
+        }
+      } else if (type === "dialysis_cond" || type === "dialysis_bloodleak") {
+        // Dialysis Conductivity / Optical Sensor Readout
+        ctx.strokeStyle = repaired ? "#10b981" : faultColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+          const wave = Math.sin(x * 0.08 + tick * 0.12) * 4;
+          const y = repaired ? h * 0.5 + wave : (type === "dialysis_cond" ? h * 0.22 + wave : h * 0.8 + wave);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = "rgba(16, 185, 129, 0.15)";
+        ctx.fillRect(0, h * 0.42, w, h * 0.16);
+        ctx.fillStyle = "#10b981";
+        ctx.font = "11px JetBrains Mono";
+        ctx.fillText("SAFE OPERATING BAND (13.5 - 14.5 mS/cm / CLEAR OPTICS)", 12, h * 0.39);
+      } else if (type === "us_dropout" || type === "us_pulser") {
+        // Ultrasound B-Mode Sector Image
+        const cx = w * 0.5;
+        const cy = 18;
+        const r = h * 0.85;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, Math.PI * 0.32, Math.PI * 0.68);
+        ctx.closePath();
+        ctx.clip();
+
+        // Speckle tissue background
+        const brightness = (type === "us_pulser" && !repaired) ? 18 : 95;
+        ctx.fillStyle = `rgb(${brightness * 0.6}, ${brightness * 0.8}, ${brightness})`;
+        ctx.fillRect(0, 0, w, h);
+
+        // Phantom cyst circles
+        ctx.fillStyle = "#091322";
+        ctx.beginPath(); ctx.arc(cx - 25, cy + r * 0.48, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 28, cy + r * 0.62, 16, 0, Math.PI * 2); ctx.fill();
+
+        // Dead element vertical dropout rays if faulty
+        if (type === "us_dropout" && !repaired) {
+          ctx.fillStyle = "rgba(3, 7, 18, 0.92)";
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, Math.PI * 0.46, Math.PI * 0.51);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (type === "xray_rotor" || type === "xray_collimator") {
+        if (type === "xray_rotor") {
+          // Rotating Anode Disk Visualization
+          const cx = w * 0.5;
+          const cy = h * 0.5;
+          const rad = Math.min(w, h) * 0.32;
+          const angle = repaired ? tick * 0.25 : 0;
+
+          ctx.strokeStyle = repaired ? "#10b981" : faultColor;
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
+
+          // Spokes
+          for (let i = 0; i < 4; i++) {
+            const a = angle + (i * Math.PI) / 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "12px JetBrains Mono";
+          ctx.fillText(repaired ? "ANODE SPINNING: 3,200 RPM" : "ANODE LOCKED: 0 RPM", 14, 24);
+        } else {
+          // Collimator Light Field vs X-Ray Beam Box
+          const bx = w * 0.32;
+          const by = h * 0.22;
+          const bw = w * 0.36;
+          const bh = h * 0.56;
+
+          // X-ray beam (cyan)
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bx, by, bw, bh);
+
+          // Light field (amber/green)
+          const shiftX = repaired ? 2 : -34;
+          ctx.strokeStyle = repaired ? "#10b981" : "#f59e0b";
+          ctx.setLineDash([5, 4]);
+          ctx.strokeRect(bx + shiftX, by, bw, bh);
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "11px JetBrains Mono";
+          ctx.fillText(repaired ? "LIGHT & X-RAY ALIGNED (< 0.4 cm)" : "LIGHT FIELD SHIFTED 4.5 cm LEFT", 14, 22);
+        }
+      } else if (type === "ct_ring" || type === "ct_slipring") {
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const rad = Math.min(w, h) * 0.36;
+
+        // Water phantom circle
+        ctx.fillStyle = "#334155";
+        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (type === "ct_ring" && !repaired) {
+          // Concentric Ring Artifacts
+          ctx.strokeStyle = "rgba(248, 250, 252, 0.85)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(cx, cy, rad * 0.45, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.9)";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, rad * 0.52, 0, Math.PI * 2); ctx.stroke();
+        } else if (type === "ct_slipring") {
+          // Rotating slip ring contact indicator
+          const a = tick * 0.08;
+          ctx.strokeStyle = repaired ? "#10b981" : faultColor;
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(cx, cy, rad * 0.72, a, a + Math.PI * 1.4); ctx.stroke();
+        }
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "11px JetBrains Mono";
+        ctx.fillText(repaired ? "UNIFORM 0.2 HU / SLIP-RING LOCKED" : "DAS / SLIP-RING FAULT DETECTED", 14, 22);
+      } else if (type === "mri_zipper" || type === "mri_cryo") {
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const rx = Math.min(w, h) * 0.28;
+        const ry = Math.min(w, h) * 0.36;
+
+        // Axial Brain Phantom Ellipse
+        ctx.fillStyle = "#475569";
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath(); ctx.ellipse(cx - 10, cy, 6, 18, 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx + 10, cy, 6, 18, -0.2, 0, Math.PI * 2); ctx.fill();
+
+        if (type === "mri_zipper" && !repaired) {
+          // Bright RF Zipper line across phase axis
+          const zx = cx + 22;
+          for (let y = 10; y < h - 10; y += 6) {
+            ctx.fillStyle = (y + tick) % 12 === 0 ? "#ffffff" : "#f43f5e";
+            ctx.fillRect(zx, y, 3, 4);
+          }
+        } else if (type === "mri_cryo") {
+          ctx.fillStyle = repaired ? "#10b981" : faultColor;
+          ctx.font = "11px JetBrains Mono";
+          ctx.fillText(repaired ? "COLD HEAD: 60 SPM | 3.8 PSI" : "COLD HEAD STOPPED | 5.2 PSI", 14, 22);
+        }
+      }
+    }
+  </script>
+</body>
+</html>
